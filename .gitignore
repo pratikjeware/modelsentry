@@ -1,0 +1,30 @@
+# Python / uv
+__pycache__/
+*.py[cod]
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Tooling caches and reports
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Docs build output
+site/
+
+# Generated corpus: built on demand, never committed (docs/decisions/0002-generated-corpus.md)
+corpus/generated/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Accidental execution marker from a defanged payload; must never exist
+modelsentry_canary

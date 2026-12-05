@@ -1,0 +1,125 @@
+# Quality gates from AGENTS.md section A.4. Every job must pass before merging to main.
+# Third-party actions are pinned to full commit SHAs (tag noted alongside).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_LOCKED: "1"
+  SEMGREP_VERSION: "1.188.0"
+  GITLEAKS_VERSION: "8.30.1"
+  # sha256 of gitleaks_8.30.1_linux_x64.tar.gz from the release's checksums.txt.
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+jobs:
+  quality:
+    name: Lint, types, tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Lint
+        run: uv run ruff check .
+      - name: Types
+        run: uv run mypy
+      - name: Unused or missing dependencies
+        run: uv run deptry .
+      - name: Tests and coverage
+        run: uv run pytest --cov=modelsentry --cov-branch --cov-fail-under=85
+
+  corpus:
+    name: Corpus build, verify, reproducibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync
+      - name: Build twice
+        run: |
+          uv run modelsentry corpus build --out "$RUNNER_TEMP/corpus-a"
+          uv run modelsentry corpus build --out "$RUNNER_TEMP/corpus-b"
+      - name: Verify labels, hashes and M0 counts (>= 40 malicious, >= 40 benign)
+        run: uv run modelsentry corpus verify --dir "$RUNNER_TEMP/corpus-a"
+      - name: Builds are byte-identical
+        run: diff -r "$RUNNER_TEMP/corpus-a" "$RUNNER_TEMP/corpus-b"
+      - name: Reference page is current
+        run: |
+          uv run modelsentry corpus catalogue --output docs/reference/corpus.md
+          git diff --exit-code docs/reference/corpus.md
+
+  security:
+    name: Security scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # gitleaks scans the full history.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync
+      - name: Bandit (medium and high)
+        run: uv run bandit -c pyproject.toml -r modelsentry -ll
+      - name: Semgrep project rules (self-test)
+        run: uvx "semgrep==$SEMGREP_VERSION" --test rules/semgrep
+      - name: Semgrep project rules (no loader/render calls)
+        run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --config rules/semgrep/forbidden-loaders.yaml modelsentry
+      - name: Semgrep p/python (fail on high severity)
+        run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --severity ERROR --config p/python modelsentry
+      - name: pip-audit (locked runtime and dev dependencies)
+        run: |
+          uv export --all-groups --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
+          uv run pip-audit --strict --disable-pip -r "$RUNNER_TEMP/requirements.txt"
+      - name: Install gitleaks (checksum verified)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+      - name: Gitleaks (full history)
+        run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose .'
+
+  docs:
+    name: Docs build (strict)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync
+      - name: mkdocs build --strict
+        run: uv run mkdocs build --strict

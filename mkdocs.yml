@@ -1,0 +1,65 @@
+site_name: ModelSentry
+site_description: Supply-chain security scanner for AI model artifacts and MCP servers.
+site_url: https://pratikjeware.github.io/modelsentry/
+repo_url: https://github.com/pratikjeware/modelsentry
+repo_name: pratikjeware/modelsentry
+edit_uri: edit/main/docs/
+strict: true
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - search.highlight
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Dark mode
+    - scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Installation: installation.md
+      - Usage: usage.md
+      - Configuration: configuration.md
+  - Design:
+      - Architecture: architecture.md
+      - Threat model: threat-model.md
+      - Evaluation: evaluation.md
+  - Reference:
+      - Corpus catalogue: reference/corpus.md
+      - Defanged payloads: reference/payloads.md
+  - Development: development.md
+  - Decisions:
+      - decisions/index.md
+      - "0001 Tooling and quality gates": decisions/0001-tooling-and-quality-gates.md
+      - "0002 Generated, defanged corpus": decisions/0002-generated-corpus.md
+      - "0003 Synthetic benign corpus for M0": decisions/0003-synthetic-benign-corpus.md
+  - Milestones:
+      - "M0: Safe corpus and CI": milestones/M0.md

@@ -1,0 +1,72 @@
+# Install with: uv run pre-commit install --hook-type pre-commit --hook-type pre-push
+# Mirrors the CI quality gates (AGENTS.md A.4); slow gates run on pre-push.
+default_language_version:
+  python: python3.12
+exclude: ^corpus/generated/
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        # Syntax-only parse: mkdocs.yml uses the !!python/name tag that MkDocs resolves.
+        args: [--unsafe]
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: detect-private-key
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy --strict
+        entry: uv run mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: bandit
+        name: bandit (medium+)
+        entry: uv run bandit -c pyproject.toml -r modelsentry -ll -q
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: deptry
+        name: deptry
+        entry: uv run deptry .
+        language: system
+        files: ^(pyproject\.toml|uv\.lock|modelsentry/.*\.py)$
+        pass_filenames: false
+      - id: semgrep-project-rules
+        name: semgrep project rules
+        entry: uvx semgrep==1.188.0 scan --metrics=off --error --quiet --config rules/semgrep/forbidden-loaders.yaml modelsentry
+        language: system
+        types: [python]
+        pass_filenames: false
+      - id: corpus-catalogue
+        name: corpus reference page is current
+        entry: uv run modelsentry corpus catalogue --output docs/reference/corpus.md
+        language: system
+        files: ^modelsentry/corpus/
+        pass_filenames: false
+      - id: pytest
+        name: pytest with coverage
+        entry: uv run pytest -q --cov=modelsentry --cov-fail-under=85
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+      - id: mkdocs
+        name: mkdocs build --strict
+        entry: uv run mkdocs build --strict --quiet
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

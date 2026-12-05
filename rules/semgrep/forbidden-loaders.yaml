@@ -1,0 +1,57 @@
+# Project gate (AGENTS.md A.6): ModelSentry must never deserialise, load or render
+# the artifacts it scans. These rules run in CI over the `modelsentry` package.
+rules:
+  - id: modelsentry-no-pickle-load
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Never unpickle scanned input. Analyse pickle streams with pickletools.genops instead.
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: _pickle.load(...)
+      - pattern: _pickle.loads(...)
+      - pattern: pickle.Unpickler(...)
+      - pattern: _pickle.Unpickler(...)
+      - pattern: |
+          class $C(pickle.Unpickler):
+            ...
+    metadata:
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+  - id: modelsentry-no-framework-load
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Never load models with framework loaders (torch/joblib/keras/numpy with pickles);
+      parse their containers statically.
+    pattern-either:
+      - pattern: torch.load(...)
+      - pattern: joblib.load(...)
+      - pattern: keras.models.load_model(...)
+      - pattern: tf.keras.models.load_model(...)
+      - pattern: $X.load(..., allow_pickle=True, ...)
+      - pattern: marshal.load(...)
+      - pattern: marshal.loads(...)
+    metadata:
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+  - id: modelsentry-no-template-render
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Never render templates taken from scanned artifacts; parse them with
+      jinja2.Environment().parse and walk the AST.
+    pattern-either:
+      - pattern: $T.render(...)
+      - pattern: $T.render_async(...)
+      - pattern: $ENV.from_string(...).render(...)
+    metadata:
+      cwe: "CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine"
+  - id: modelsentry-no-dynamic-code
+    languages: [python]
+    severity: ERROR
+    message: Never evaluate code derived from scanned input.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+    metadata:
+      cwe: "CWE-95: Eval Injection"

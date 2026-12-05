@@ -5,6 +5,56 @@
 > **Cost:** $0 (open-source analysis tools, Docker sandbox, free Hugging Face Hub API)
 > **Estimated effort:** 9–10 weeks part-time
 
+[![CI](https://github.com/pratikjeware/modelsentry/actions/workflows/ci.yml/badge.svg)](https://github.com/pratikjeware/modelsentry/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+## Status
+
+**Milestone M0 (safe corpus and CI) is complete.** The repository contains the project
+scaffold, every quality gate from [AGENTS.md](AGENTS.md) running in CI and pre-commit,
+and a generated, labelled corpus of **71 defanged malicious + 51 benign** model
+artifacts. Scanners start in M1. Full documentation lives in [`docs/`](docs/index.md)
+(MkDocs); the M0 report is [`docs/milestones/M0.md`](docs/milestones/M0.md).
+
+### Quickstart
+
+```bash
+git clone https://github.com/pratikjeware/modelsentry.git && cd modelsentry
+uv sync
+uv run modelsentry corpus build --out corpus/generated
+uv run modelsentry corpus verify --dir corpus/generated
+```
+
+### Features (today)
+
+- `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
+  PyTorch zip, joblib, NumPy, Keras (`.keras`, `.h5`), GGUF and safetensors samples,
+  with `labels.csv` (ID, path, SHA-256, label, technique, expected severity).
+- Malicious samples cover 11 dangerous callables x 4 pickle encodings (incl. memo-fed
+  `STACK_GLOBAL`), getattr/import chains, nested pickles, poisoned state dicts, Keras
+  Lambda bytecode, 6 GGUF SSTI templates and 7 malformed safetensors headers.
+- Safety gates: no code path loads, unpickles or renders scanned input (AST test +
+  Semgrep rules); payloads are canaries only; the corpus is never committed.
+
+### Results
+
+| Metric | M0 value |
+|---|---|
+| Corpus size | 71 malicious, 51 benign (>= 40 / >= 40 required) |
+| Builds byte-identical | yes (CI builds twice and diffs) |
+| Tests / coverage | 452 tests, 99.6% line+branch coverage |
+| Detection recall / FPR | measured from M1 |
+
+### Limitations
+
+- No detection yet (M1+). Benign corpus is synthetic until real Hugging Face models are
+  added ([ADR 0003](docs/decisions/0003-synthetic-benign-corpus.md)).
+
+### Licence and citation
+
+Apache-2.0, see [LICENSE](LICENSE). To cite: *Jeware, P. ModelSentry: supply-chain
+security scanner for AI models and MCP servers. https://github.com/pratikjeware/modelsentry*
+
 ---
 
 ## 1. Problem Statement
@@ -140,6 +190,7 @@ modelsentry/
 │   │   ├── shadowing.py           # cross-server tool name/description analysis
 │   │   ├── behaviour.py           # strace parsing
 │   │   └── pins.py                # rug-pull detection
+│   ├── corpus/                    # safe corpus generator (M0): pickle assembler, format writers, catalogue
 │   ├── yara/
 │   │   └── engine.py
 │   └── report/
@@ -156,9 +207,8 @@ modelsentry/
 │   └── semgrep/
 │       ├── mcp-node.yaml
 │       └── mcp-python.yaml
-├── corpus/                        # TEST SAMPLES (generated, defanged)
-│   ├── generate_malicious.py      # builds pickles that call harmless canary (e.g. touch /tmp/ms_canary)
-│   ├── benign/
+├── corpus/                        # TEST SAMPLES (generated, defanged; ADR 0002)
+│   ├── generated/                 # `modelsentry corpus build` output + labels.csv (git-ignored)
 │   └── mcp_servers/
 │       ├── benign_weather/
 │       ├── poisoned_description/
@@ -248,9 +298,9 @@ rule Pickle_Dangerous_Import_OS_System
 
 ### M0 — Research & Safe Corpus (Week 1)
 - [ ] Read: pickle security docs & fickling README; modelscan docs; Hugging Face "pickle scanning" docs; JFrog / ReversingLabs research on malicious HF models; Invariant Labs MCP tool-poisoning and rug-pull research; MCP spec; CVE-2024-34359 and CVE-2024-3660 write-ups.
-- [ ] `corpus/generate_malicious.py`: create **defanged** malicious samples: pickles whose payload is `touch /tmp/modelsentry_canary` or `print('pwned')`, via `os.system`, `subprocess.Popen`, `builtins.exec`, STACK_GLOBAL obfuscation, nested in a torch zip, joblib-compressed; Keras with Lambda; GGUF with SSTI-style template (string only, never rendered); safetensors with malformed header.
-- [ ] Benign corpus: download small legitimate models (tiny BERT, tiny GPT-2, small GGUF) via `huggingface_hub`.
-- [ ] Repo, CI, threat model doc.
+- [x] Defanged malicious samples (implemented as `modelsentry/corpus/`, run with `modelsentry corpus build`; see ADR 0002): pickles whose payload is `touch modelsentry_canary` or `print('modelsentry-canary')`, via `os.system`, `subprocess.Popen`, `builtins.exec`, STACK_GLOBAL obfuscation, nested in a torch zip, joblib-compressed; Keras with Lambda; GGUF with SSTI-style template (string only, never rendered); safetensors with malformed header.
+- [x] Benign corpus: synthetic for M0 (ADR 0003); downloading small legitimate models (tiny BERT, tiny GPT-2, small GGUF) via `huggingface_hub`, pinned by revision and SHA-256, is a follow-up before M1's false-positive evaluation.
+- [x] Repo, CI, threat model doc.
 
 **Acceptance:** labelled corpus of ≥ 40 malicious + ≥ 40 benign artifacts with a `labels.csv`.
 
