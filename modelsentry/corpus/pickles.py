@@ -135,7 +135,9 @@ BENIGN_OBJECTS: dict[str, object] = {
     "mixed-tuple": (1, 2.5, "three", None, True, (4, 5)),
     "ordered-dict": OrderedDict([("encoder.weight", [1.0, 2.0]), ("encoder.bias", [0.5])]),
     "byte-buffer": {"blob": b"\x00\x01\x02modelsentry", "shape": (13,)},
-    "sets": {"labels": frozenset({"cat", "dog"}), "ids": {1, 2, 3}},
+    # Set members are integers: a set of strings is pickled in hash order, which
+    # changes with PYTHONHASHSEED and would break byte-identical corpus builds.
+    "sets": {"labels": frozenset({7, 11}), "ids": {1, 2, 3}},
 }
 """Plain built-in objects whose pickles reference only harmless globals."""
 

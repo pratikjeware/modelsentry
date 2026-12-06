@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Corpus builds are byte-identical regardless of `PYTHONHASHSEED`: the benign "sets"
+  sample (`BEN-PKL-019`, `BEN-PKL-020`) no longer pickles a set of strings, whose order
+  follows the per-process string hash. A test guards against string sets in benign data.
+
 ### Added
 
 - M1: `modelsentry scan` finds code execution in raw pickles (protocols 0-5,

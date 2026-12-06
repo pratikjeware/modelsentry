@@ -7,6 +7,7 @@ from pathlib import Path
 
 from modelsentry.corpus.build import MIN_PER_LABEL, catalogue_markdown
 from modelsentry.corpus.catalogue import all_samples
+from modelsentry.corpus.pickles import BENIGN_OBJECTS
 from modelsentry.corpus.samples import ArtifactFormat, Label, Severity
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -50,6 +51,31 @@ def test_builds_are_reproducible() -> None:
     first = [s.build() for s in all_samples()]
     second = [s.build() for s in all_samples()]
     assert first == second
+
+
+def _hash_ordered_members(value: object) -> list[object]:
+    """Set members whose pickled order depends on PYTHONHASHSEED (str, bytes)."""
+    if isinstance(value, set | frozenset):
+        return [m for m in value if isinstance(m, str | bytes)]
+    if isinstance(value, dict):
+        children: list[object] = [*value.keys(), *value.values()]
+    elif isinstance(value, list | tuple):
+        children = list(value)
+    else:
+        return []
+    return [m for child in children for m in _hash_ordered_members(child)]
+
+
+def test_benign_objects_pickle_independently_of_the_hash_seed() -> None:
+    # A set of strings pickles in hash order, which changes between processes, so the
+    # corpus would no longer be byte-identical across builds (seen in CI on Linux).
+    for key, value in BENIGN_OBJECTS.items():
+        assert _hash_ordered_members(value) == [], key
+
+
+def test_hash_ordered_members_finds_nested_string_sets() -> None:
+    assert _hash_ordered_members({"a": [({"x"},)]}) == ["x"]
+    assert _hash_ordered_members({"a": frozenset({1, 2})}) == []
 
 
 def test_reference_page_is_up_to_date() -> None:
