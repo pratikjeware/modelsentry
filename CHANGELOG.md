@@ -8,6 +8,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M1: `modelsentry scan` finds code execution in raw pickles (protocols 0-5,
+  concatenated streams), PyTorch zip and legacy checkpoints, joblib files (plain,
+  zlib, gzip, bz2, xz) and NumPy `.npy`/`.npz` without loading them: a symbolic
+  pickle opcode machine with memo and `STACK_GLOBAL` simulation, `getattr` /
+  `__import__` chain resolution, nested-pickle and joblib-array handling (ADR 0004).
+  Table and JSON reports; `--fail-on` exit gate.
+- M1: YAML pickle allow/deny policy (`modelsentry/models/policies/pickle.yaml`,
+  `--policy`, `MODELSENTRY_PICKLE_POLICY`) with deny-wins semantics across Python 2
+  aliases and attribute traversal.
+- M1: finding catalogue (`MS-PKL-001`..`006`, `MS-FMT-001`..`003`, `MS-SCAN-001`..`002`),
+  `modelsentry rules list | docs` and generated reference pages.
+- M1: configurable scan limits (`MODELSENTRY_MAX_*`); reaching one is a high finding.
+- M1: `modelsentry evaluate` scores the scanner against the corpus labels (56/56
+  in-scope malicious detected, 0/51 benign with high/critical findings) and runs in CI.
+- M1: `modelsentry crosscheck` runs picklescan, modelscan and fickling as
+  subprocesses and writes an agreement matrix and disagreement report (ADR 0005);
+  report published in the docs.
+- M1: docs for the scanner (architecture, threat model, usage, configuration,
+  evaluation with real Hugging Face checkpoints), ADRs 0004-0005, milestone report.
+- M1: runtime dependencies `pyyaml` and `pydantic` (direct), dev dependency `types-pyyaml`.
 - M0: project scaffold (`pyproject.toml`, `uv.lock`, Python 3.12, hatchling) with the
   `modelsentry` typer CLI, typed settings (`MODELSENTRY_*`, `.env.example`) and
   text/JSON logging.

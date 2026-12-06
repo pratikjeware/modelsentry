@@ -8,7 +8,10 @@ code or committed files. See ``docs/configuration.md`` for the full reference.
 from enum import StrEnum
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from modelsentry.models.limits import GIB, ScanLimits
 
 
 class LogLevel(StrEnum):
@@ -27,6 +30,17 @@ class Settings(BaseSettings):
         log_level: Minimum level of log records that are emitted.
         log_json: Emit one JSON object per log line instead of human-readable text.
         corpus_dir: Directory the sample corpus is generated into and verified from.
+        pickle_policy: Custom pickle allow/deny policy (YAML); ``None`` uses the
+            built-in policy.
+        max_stream_bytes: Bytes read from any single stream (bounds decompression bombs).
+        max_opcodes: Pickle opcodes analysed per stream.
+        max_members: Zip or tar members inspected per archive.
+        max_streams: Concatenated pickle streams analysed per file.
+        max_depth: Nesting depth of containers and embedded pickles.
+        picklescan_command: Command prefix used to run picklescan in ``crosscheck``.
+        modelscan_command: Command prefix used to run modelscan in ``crosscheck``.
+        fickling_command: Command prefix used to run fickling in ``crosscheck``.
+        crosscheck_timeout: Seconds each external tool may run per file.
 
     Example:
         >>> Settings(log_level=LogLevel.DEBUG).log_level
@@ -43,3 +57,36 @@ class Settings(BaseSettings):
     log_level: LogLevel = LogLevel.INFO
     log_json: bool = False
     corpus_dir: Path = Path("corpus/generated")
+    pickle_policy: Path | None = None
+    max_stream_bytes: int = Field(default=4 * GIB, gt=0)
+    max_opcodes: int = Field(default=10_000_000, gt=0)
+    max_members: int = Field(default=10_000, gt=0)
+    max_streams: int = Field(default=64, gt=0)
+    max_depth: int = Field(default=4, gt=0)
+    picklescan_command: list[str] = Field(default_factory=lambda: ["picklescan"], min_length=1)
+    modelscan_command: list[str] = Field(default_factory=lambda: ["modelscan"], min_length=1)
+    fickling_command: list[str] = Field(default_factory=lambda: ["fickling"], min_length=1)
+    crosscheck_timeout: float = Field(default=120.0, gt=0)
+
+    def scan_limits(self) -> ScanLimits:
+        """The resource limits these settings describe.
+
+        Example:
+            >>> Settings(max_depth=2).scan_limits().max_depth
+            2
+        """
+        return ScanLimits(
+            max_stream_bytes=self.max_stream_bytes,
+            max_opcodes=self.max_opcodes,
+            max_members=self.max_members,
+            max_streams=self.max_streams,
+            max_depth=self.max_depth,
+        )
+
+    def tool_commands(self) -> dict[str, list[str]]:
+        """Command prefix for each cross-check tool."""
+        return {
+            "picklescan": self.picklescan_command,
+            "modelscan": self.modelscan_command,
+            "fickling": self.fickling_command,
+        }

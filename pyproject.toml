@@ -18,7 +18,9 @@ classifiers = [
 ]
 dependencies = [
     "h5py>=3.16.0",
+    "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.3",
     "rich>=15.0.0",
     "typer>=0.29.3",
 ]
@@ -46,6 +48,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
     "safetensors>=0.8.0",
+    "types-pyyaml>=6.0.12",
 ]
 
 [build-system]
@@ -84,6 +87,9 @@ max-statements = 50
 # pytest idiom: tests use bare `assert`, and test functions need no docstrings
 # beyond the module docstring. Magic values in assertions are the expected data.
 "tests/**" = ["S101", "D103", "PLR2004"]
+# The cross-check wrapper's purpose is to run external scanners: argv lists only,
+# never a shell, command prefixes from typed settings (ADR 0005).
+"modelsentry/models/external.py" = ["S603"]
 
 [tool.mypy]
 python_version = "3.12"

@@ -55,11 +55,28 @@ nav:
   - Reference:
       - Corpus catalogue: reference/corpus.md
       - Defanged payloads: reference/payloads.md
+      - Scanner cross-check: reference/crosscheck.md
+      - Findings:
+          - reference/findings/index.md
+          - "MS-PKL-001": reference/findings/MS-PKL-001.md
+          - "MS-PKL-002": reference/findings/MS-PKL-002.md
+          - "MS-PKL-003": reference/findings/MS-PKL-003.md
+          - "MS-PKL-004": reference/findings/MS-PKL-004.md
+          - "MS-PKL-005": reference/findings/MS-PKL-005.md
+          - "MS-PKL-006": reference/findings/MS-PKL-006.md
+          - "MS-FMT-001": reference/findings/MS-FMT-001.md
+          - "MS-FMT-002": reference/findings/MS-FMT-002.md
+          - "MS-FMT-003": reference/findings/MS-FMT-003.md
+          - "MS-SCAN-001": reference/findings/MS-SCAN-001.md
+          - "MS-SCAN-002": reference/findings/MS-SCAN-002.md
   - Development: development.md
   - Decisions:
       - decisions/index.md
       - "0001 Tooling and quality gates": decisions/0001-tooling-and-quality-gates.md
       - "0002 Generated, defanged corpus": decisions/0002-generated-corpus.md
       - "0003 Synthetic benign corpus for M0": decisions/0003-synthetic-benign-corpus.md
+      - "0004 Static pickle analyzer": decisions/0004-static-pickle-analyzer.md
+      - "0005 External scanner cross-check": decisions/0005-external-crosscheck.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
+      - "M1: Pickle scanner": milestones/M1.md

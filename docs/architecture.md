@@ -2,9 +2,9 @@
 
 The target architecture is described in the
 [project plan](https://github.com/pratikjeware/modelsentry#3-architecture). This page
-documents what exists today (M0) and how it fits that plan.
+documents what exists today (M0 and M1) and how it fits that plan.
 
-## Components (M0)
+## Components: corpus (M0)
 
 ```mermaid
 flowchart LR
@@ -89,6 +89,99 @@ checks that each resolved path stays inside the corpus root. It then compares si
 and hashes, looks for duplicates and unlabelled files, and enforces the per-label
 minimum, reporting every problem in one error.
 
+## Components: model scanner (M1)
+
+```mermaid
+flowchart LR
+    subgraph cli2["modelsentry CLI"]
+        scan["scan"]
+        evaluate["evaluate"]
+        cross["crosscheck"]
+        rules["rules list / docs"]
+    end
+    subgraph models["modelsentry.models"]
+        scanner["scanner.py<br/>walk files, open containers"]
+        sniff["sniff.py<br/>magic bytes"]
+        streams["streams.py<br/>bounded + zlib readers"]
+        walker["pickle_scan.py<br/>symbolic opcode machine"]
+        policy["policy.py + policies/pickle.yaml"]
+        limits["limits.py"]
+        external["external.py<br/>subprocess wrappers"]
+    end
+    findings["findings.py<br/>Severity, Finding, ScanResult"]
+    catalog["rules.py<br/>finding catalogue"]
+    report["report/<br/>table, JSON, Markdown"]
+    eval["evaluate.py<br/>recall / FPR vs labels.csv"]
+    tools[["picklescan / modelscan / fickling<br/>(separate processes)"]]
+
+    scan --> scanner
+    evaluate --> eval --> scanner
+    cross --> external --> tools
+    cross --> scanner
+    rules --> catalog
+    scanner --> sniff
+    scanner --> streams
+    scanner --> walker
+    walker --> policy
+    walker --> streams
+    scanner --> limits
+    walker --> findings
+    findings --> catalog
+    scan --> report
+    evaluate --> report
+    cross --> report
+```
+
+| Module | Responsibility |
+|---|---|
+| `modelsentry/findings.py` | `Severity` (ordered by rank), `Location` (`path:member@offset`), `Finding`, `ScanResult`. |
+| `modelsentry/rules.py` | The finding catalogue (`MS-PKL-*`, `MS-FMT-*`, `MS-SCAN-*`) and the generator for `docs/reference/findings/`. |
+| `modelsentry/models/sniff.py` | Identifies a file from its first 512 bytes (zip, tar, pickle, NumPy, gzip, zlib, bz2, xz, LZ4, HDF5, GGUF, safetensors). |
+| `modelsentry/models/streams.py` | `BoundedReader` enforces the per-stream byte limit and turns corrupt-stream errors into one exception; `ZlibReader` decompresses zlib incrementally. |
+| `modelsentry/models/pickle_scan.py` | The detection core: walks `pickletools.genops` with a symbolic stack and memo, resolves `STACK_GLOBAL`, follows `getattr`/`__import__` chains, scans embedded pickles and joblib arrays, and turns imports into findings. |
+| `modelsentry/models/policy.py` | Loads and validates the YAML policy and classifies each import (deny wins; compat and attribute-traversal spellings). |
+| `modelsentry/models/scanner.py` | `Scanner.scan_file`: opens zip/tar/compressed containers, dispatches each stream, applies limits, never follows symlinks. |
+| `modelsentry/models/external.py` | Runs picklescan/modelscan/fickling as subprocesses and compares their verdicts (ADR 0005). |
+| `modelsentry/evaluate.py` | Verifies a corpus and scores the scanner against `labels.csv`. |
+| `modelsentry/report/` | Rich tables, the JSON report (schema version 1), the cross-check Markdown report. |
+
+## Data flow: `scan`
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant CLI as cli.py
+    participant S as Scanner
+    participant Sn as sniff
+    participant W as pickle_scan
+    participant P as policy
+    User->>CLI: modelsentry scan model.pt
+    CLI->>S: scan_paths([model.pt])
+    S->>Sn: first 512 bytes
+    Sn-->>S: Kind.ZIP
+    loop each .pkl member (bounded count)
+        S->>W: scan_pickles(BoundedReader(member))
+        loop each opcode (genops, bounded count)
+            W->>W: update symbolic stack / memo
+            W->>P: classify(module, name) on GLOBAL / STACK_GLOBAL
+        end
+        W-->>S: findings (offset, opcode, evidence)
+    end
+    S-->>CLI: ScanResult(format, findings)
+    CLI-->>User: table or JSON; exit 1 if any finding >= --fail-on
+```
+
+How each format is handled:
+
+| Format | How it is reached | What is analysed |
+|---|---|---|
+| Raw pickle (protocol 0-5) | `\x80` + protocol byte, or a protocol 0/1 probe | Every stream, back to back, up to `max_streams`. |
+| PyTorch zip (1.6+) | Zip magic | Every `.pkl`/`.pickle` member (`data.pkl`, TorchScript `constants.pkl`) and every `.npy` member. Tensor data members are not pickles and are skipped. |
+| PyTorch legacy | Tar magic, or concatenated pickles | Every tar member that starts with a pickle header; concatenated streams. |
+| joblib | Plain pickle, or zlib / gzip / bz2 / xz / LZ4 magic | Decompressed stream; raw NumPy array data after each `NumpyArrayWrapper` is skipped by size, object arrays are scanned as nested pickles. LZ4 is reported as unsupported. |
+| NumPy `.npy` / `.npz` | `\x93NUMPY` / zip | The header is parsed with `ast.literal_eval`; object (`|O`) arrays are scanned as pickles. |
+| Keras, GGUF, safetensors, HDF5 | Their magic bytes | Not yet: `MS-FMT-001` (info) until M2. |
+
 ## Trust boundaries
 
 ```mermaid
@@ -101,14 +194,16 @@ flowchart TB
         files["corpus artifacts"]
         labels["labels.csv"]
     end
-    subgraph future["Untrusted input (M1+)"]
-        models["third-party model files"]
-        mcp["MCP servers / configs"]
+    subgraph untrusted["Untrusted input"]
+        models["third-party model files (M1)"]
+        mcp["MCP servers / configs (M3+)"]
     end
+    tools[["external scanners (subprocesses)"]]
     src -- "writes bytes only" --> files
     src -- "writes" --> labels
     labels -- "parsed with bounds + path checks" --> src
-    models -. "static parsing only; never loaded" .-> src
+    models -- "static parsing only, bounded; never loaded" --> src
+    src -- "argv only, no shell, timeout" --> tools
     mcp -. "Docker sandbox, --network none (M4)" .-> src
 ```
 
@@ -117,8 +212,8 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
 
 ## How later milestones attach
 
-- **M1** adds `modelsentry/models/` (sniffing, pickle opcode walker) and evaluates it
-  against `labels.csv` (100% recall on malicious pickles, no high/critical on benign).
+- **M1** (done) added `modelsentry/models/` and the `scan`, `evaluate`, `crosscheck`
+  and `rules` commands; see [the milestone report](milestones/M1.md).
 - **M2** adds Keras/GGUF/ONNX/safetensors analyzers and YARA; the corpus already has
   samples for every one of these formats except ONNX.
 - **M3/M4** add MCP analyzers and the sandbox; their test servers will live in

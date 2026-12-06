@@ -51,7 +51,7 @@ jobs:
         run: uv run pytest --cov=modelsentry --cov-branch --cov-fail-under=85
 
   corpus:
-    name: Corpus build, verify, reproducibility
+    name: Corpus build, verify, reproducibility, detection
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,10 +70,17 @@ jobs:
         run: uv run modelsentry corpus verify --dir "$RUNNER_TEMP/corpus-a"
       - name: Builds are byte-identical
         run: diff -r "$RUNNER_TEMP/corpus-a" "$RUNNER_TEMP/corpus-b"
+      - name: Detection gate (100% in-scope recall, no high/critical on benign)
+        run: uv run modelsentry evaluate --dir "$RUNNER_TEMP/corpus-a"
       - name: Reference page is current
         run: |
           uv run modelsentry corpus catalogue --output docs/reference/corpus.md
           git diff --exit-code docs/reference/corpus.md
+      - name: Finding catalogue pages are current
+        run: |
+          uv run modelsentry rules docs --out-dir docs/reference/findings
+          git diff --exit-code docs/reference/findings
+          test -z "$(git status --porcelain docs/reference/findings)"
 
   security:
     name: Security scans

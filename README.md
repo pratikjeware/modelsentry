@@ -10,45 +10,62 @@
 
 ## Status
 
-**Milestone M0 (safe corpus and CI) is complete.** The repository contains the project
-scaffold, every quality gate from [AGENTS.md](AGENTS.md) running in CI and pre-commit,
-and a generated, labelled corpus of **71 defanged malicious + 51 benign** model
-artifacts. Scanners start in M1. Full documentation lives in [`docs/`](docs/index.md)
-(MkDocs); the M0 report is [`docs/milestones/M0.md`](docs/milestones/M0.md).
+**Milestones M0 (safe corpus and CI) and M1 (pickle scanner) are complete.**
+`modelsentry scan` finds code execution hidden in raw pickles, PyTorch checkpoints,
+joblib files and NumPy arrays **without loading them**, and is measured in CI against
+a generated, labelled corpus of 71 defanged malicious and 51 benign artifacts. Full
+documentation lives in [`docs/`](docs/index.md) (MkDocs); milestone reports are in
+[`docs/milestones/`](docs/milestones/M1.md).
 
 ### Quickstart
 
 ```bash
 git clone https://github.com/pratikjeware/modelsentry.git && cd modelsentry
 uv sync
+uv run modelsentry scan path/to/model.pt            # table; exit 1 on high/critical
+uv run modelsentry scan models/ --format json --output report.json
 uv run modelsentry corpus build --out corpus/generated
-uv run modelsentry corpus verify --dir corpus/generated
+uv run modelsentry evaluate --dir corpus/generated  # recall / false positives on the corpus
 ```
 
 ### Features (today)
 
+- `modelsentry scan`: static analysis of pickles (protocols 0-5, concatenated
+  streams), PyTorch zip and legacy checkpoints, joblib (plain, zlib, gzip, bz2, xz)
+  and NumPy `.npy`/`.npz`. A symbolic opcode machine tracks the stack and memo,
+  resolves `STACK_GLOBAL`, follows `getattr`/`__import__` chains, scans nested
+  pickles and skips joblib array data by size. Table or JSON output, `--fail-on`
+  exit gate.
+- YAML allow/deny policy (`--policy`) with deny-wins matching across Python 2
+  aliases and dotted-name traversal; unknown imports are medium findings.
+- [Finding catalogue](docs/reference/findings/index.md) (`MS-PKL-*`, `MS-FMT-*`,
+  `MS-SCAN-*`), resource limits that fail closed, `modelsentry rules list | docs`.
+- `modelsentry evaluate` (recall and false positives against `labels.csv`, a CI gate)
+  and `modelsentry crosscheck` (agreement with picklescan, modelscan and fickling).
 - `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
-  PyTorch zip, joblib, NumPy, Keras (`.keras`, `.h5`), GGUF and safetensors samples,
-  with `labels.csv` (ID, path, SHA-256, label, technique, expected severity).
-- Malicious samples cover 11 dangerous callables x 4 pickle encodings (incl. memo-fed
-  `STACK_GLOBAL`), getattr/import chains, nested pickles, poisoned state dicts, Keras
-  Lambda bytecode, 6 GGUF SSTI templates and 7 malformed safetensors headers.
+  PyTorch zip, joblib, NumPy, Keras (`.keras`, `.h5`), GGUF and safetensors samples.
 - Safety gates: no code path loads, unpickles or renders scanned input (AST test +
   Semgrep rules); payloads are canaries only; the corpus is never committed.
 
 ### Results
 
-| Metric | M0 value |
+| Metric | Value (M1) |
 |---|---|
-| Corpus size | 71 malicious, 51 benign (>= 40 / >= 40 required) |
-| Builds byte-identical | yes (CI builds twice and diffs) |
-| Tests / coverage | 452 tests, 99.6% line+branch coverage |
-| Detection recall / FPR | measured from M1 |
+| Malicious recall, pickle-carrying formats | **100%** (56/56) |
+| Benign with high/critical findings | **0/51** corpus, **0/5** real Hugging Face checkpoints |
+| Cross-check (malicious flagged of 56) | ModelSentry 56, picklescan 52, modelscan 52, fickling 50 ([report](docs/reference/crosscheck.md)) |
+| Scan time, 512 MiB pickle | 0.74 s |
+| Tests / coverage | 811 tests, 99.85% line+branch (100% on `modelsentry/models/`) |
 
 ### Limitations
 
-- No detection yet (M1+). Benign corpus is synthetic until real Hugging Face models are
-  added ([ADR 0003](docs/decisions/0003-synthetic-benign-corpus.md)).
+- Keras, GGUF, safetensors and ONNX are detected but not analysed until M2.
+- LZ4-compressed joblib is reported, not decompressed. Structured-dtype joblib arrays
+  are reported as malformed (medium).
+- Classes outside the allow list (e.g. scikit-learn estimators) are medium findings;
+  allow them in a custom policy if you trust them.
+- The corpus' benign set is synthetic; five real checkpoints were checked by hand
+  ([evaluation](docs/evaluation.md#real-world-benign-models)).
 
 ### Licence and citation
 
@@ -169,11 +186,17 @@ modelsentry/
 │   ├── cli.py                     # scan, pin, verify, sweep, report
 │   ├── resolve.py                 # path / hf:// / npm: / pypi: / git / mcp-config
 │   ├── findings.py                # Finding, Severity, evidence model
+│   ├── rules.py                   # finding catalogue (M1)
+│   ├── evaluate.py                # recall / FPR against the corpus labels (M1)
 │   ├── risk.py                    # scoring
 │   ├── models/
 │   │   ├── sniff.py               # magic bytes & container detection
-│   │   ├── pickle_scan.py         # opcode walker + allow/deny lists
-│   │   ├── torch_zip.py           # extract data.pkl from torch zip
+│   │   ├── scanner.py             # containers: torch zip/tar, joblib compression, .npy (M1)
+│   │   ├── streams.py             # bounded and streaming-zlib readers (M1)
+│   │   ├── pickle_scan.py         # symbolic opcode walker (M1)
+│   │   ├── policy.py              # allow/deny classification (M1)
+│   │   ├── policies/pickle.yaml   # built-in allow/deny lists (M1)
+│   │   ├── limits.py              # resource limits (M1)
 │   │   ├── keras_scan.py
 │   │   ├── gguf_scan.py
 │   │   ├── jinja_scan.py
@@ -307,12 +330,12 @@ rule Pickle_Dangerous_Import_OS_System
 ---
 
 ### M1 — Pickle & PyTorch Scanner (Weeks 2–3)
-- [ ] Format sniffing (magic bytes: zip `PK`, pickle `\x80`, HDF5 `\x89HDF`, GGUF `GGUF`, safetensors header).
-- [ ] Opcode walker with STACK_GLOBAL simulation + memo tracking.
-- [ ] Allow/deny lists in YAML; unknown-import handling.
-- [ ] Torch zip / legacy / joblib handling.
-- [ ] Wrappers for fickling, modelscan, picklescan; "disagreement report".
-- [ ] Tests on corpus.
+- [x] Format sniffing (magic bytes: zip `PK`, pickle `\x80`, HDF5 `\x89HDF`, GGUF `GGUF`, safetensors header).
+- [x] Opcode walker with STACK_GLOBAL simulation + memo tracking.
+- [x] Allow/deny lists in YAML; unknown-import handling.
+- [x] Torch zip / legacy / joblib handling.
+- [x] Wrappers for fickling, modelscan, picklescan; "disagreement report".
+- [x] Tests on corpus (`modelsentry evaluate`, a CI gate). Implementation: `modelsentry/models/` (ADR 0004, ADR 0005); report in `docs/milestones/M1.md`.
 
 **Acceptance:** 100% recall on malicious pickle corpus, 0 critical FPs on benign corpus.
 

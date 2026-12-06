@@ -1,7 +1,12 @@
 # Usage
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
-Exit codes: `0` success, `1` an expected failure (message logged), `2` invalid usage.
+
+| Exit code | `scan`, `evaluate`, `crosscheck` | `corpus` commands |
+|---|---|---|
+| `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success |
+| `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees | Expected failure (message logged) |
+| `2` | Invalid usage or configuration (bad option, missing path, invalid policy) | Invalid usage |
 
 ## Global options
 
@@ -9,7 +14,134 @@ Exit codes: `0` success, `1` an expected failure (message logged), `2` invalid u
 |---|---|---|
 | `--log-level [DEBUG\|INFO\|WARNING\|ERROR]` | `MODELSENTRY_LOG_LEVEL` or `INFO` | Minimum log level. |
 | `--log-json / --no-log-json` | `MODELSENTRY_LOG_JSON` or off | One JSON object per log line. |
+| `--policy PATH` | `MODELSENTRY_PICKLE_POLICY` or the built-in policy | Pickle allow/deny policy (YAML) used by `scan`, `evaluate` and `crosscheck`. See [Configuration](configuration.md#pickle-policy). |
 | `--version` | | Print the version and exit. |
+
+## `modelsentry scan`
+
+Scans model files statically. Nothing is loaded, unpickled or executed: pickle
+streams are decoded opcode by opcode and every import they would perform is checked
+against the policy. Directories are walked recursively (symlinks are skipped).
+
+Supported in M1: raw pickles (any protocol, several back to back), PyTorch zip and
+legacy (tar or concatenated pickles) checkpoints, joblib files (plain, zlib, gzip,
+bz2, xz), NumPy `.npy` and `.npz`. Other formats are listed with an informational
+`MS-FMT-001` finding until their analyzers land (M2).
+
+| Option | Default | Effect |
+|---|---|---|
+| `PATHS...` | required | Files or directories. |
+| `--format [table\|json]` | `table` | Report format. |
+| `--output PATH` | stdout | Write the report to a file. |
+| `--fail-on SEVERITY` | `high` | Exit with code 1 if any finding is at least this severe (`info`, `low`, `medium`, `high`, `critical`). |
+
+```console
+$ uv run modelsentry scan corpus/generated/malicious/pickle/MAL-PKL-001_os-system-global-p0.pkl model.pt
+┏━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity ┃ Rule       ┃ Location                               ┃ Message                          ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ critical │ MS-PKL-001 │ corpus/.../MAL-PKL-001_os-system-…@0   │ imports os.system (called by     │
+│          │            │                                        │ REDUCE)                          │
+│ ok       │            │ model.pt                               │ torch-zip: no findings           │
+└──────────┴────────────┴────────────────────────────────────────┴──────────────────────────────────┘
+WARNING modelsentry.cli: 1 finding(s) at or above high
+$ echo $?
+1
+```
+
+A location reads `path:member@offset`: the zip/tar member (nested members joined by
+` > `) and the byte offset of the opcode inside the decoded stream. Every rule is
+described in the [finding catalogue](reference/findings/index.md).
+
+The JSON report (`--format json`) has this shape:
+
+```json
+{
+  "schema_version": 1,
+  "tool": {"name": "modelsentry", "version": "0.1.0.dev0"},
+  "results": [
+    {
+      "path": "corpus/generated/malicious/torch-zip/MAL-PT-001_posix-system.pt",
+      "format": "torch-zip",
+      "max_severity": "critical",
+      "findings": [
+        {
+          "rule_id": "MS-PKL-001",
+          "severity": "critical",
+          "message": "imports posix.system (called by REDUCE)",
+          "location": {
+            "path": "corpus/generated/malicious/torch-zip/MAL-PT-001_posix-system.pt",
+            "member": "archive/data.pkl",
+            "offset": 322
+          },
+          "evidence": {
+            "global": "posix.system",
+            "opcode": "GLOBAL",
+            "occurrences": "1",
+            "called_by": "REDUCE",
+            "matched": "posix.system"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+## `modelsentry evaluate`
+
+Verifies a generated corpus (hashes, sizes, paths), scans every artifact and scores
+the result against `labels.csv`: recall over in-scope malicious samples (pickle,
+torch-zip, joblib, numpy in M1) and the number of benign samples with a high or
+critical finding. Exit code 1 if the gate (100% recall, no high/critical on benign)
+fails; each miss and false positive is logged by sample ID.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--dir PATH` | `MODELSENTRY_CORPUS_DIR` or `corpus/generated` | Corpus directory. |
+
+```console
+$ uv run modelsentry evaluate --dir corpus/generated
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┓
+┃ Metric                             ┃  Value ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━┩
+│ In-scope malicious detected        │  56/56 │
+│ Recall                             │ 100.0% │
+│ Benign with high/critical findings │   0/51 │
+│ High/critical false-positive rate  │   0.0% │
+│ Gate                               │   PASS │
+└────────────────────────────────────┴────────┘
+```
+
+## `modelsentry crosscheck`
+
+Runs picklescan, modelscan and fickling as separate processes on every
+pickle-format file and prints a Markdown agreement matrix plus every disagreement
+(ADR 0005). The tools are not dependencies of ModelSentry: point the
+`MODELSENTRY_*_COMMAND` settings at them, for example through `uvx`. A tool that
+cannot be started is reported as unavailable. Exit code 1 if any tool disagrees.
+
+| Option | Default | Effect |
+|---|---|---|
+| `PATHS...` | | Files or directories. |
+| `--corpus PATH` | | Use the pickle-format samples of a labelled corpus instead, adding ground-truth columns. |
+| `--tool NAME` | all three | Restrict to `picklescan`, `modelscan` or `fickling` (repeatable). |
+| `--output PATH` | stdout | Write the Markdown report to a file. |
+
+```console
+$ export MODELSENTRY_PICKLESCAN_COMMAND='["uvx","picklescan==1.0.5"]'
+$ export MODELSENTRY_MODELSCAN_COMMAND='["uvx","--python","3.12","modelscan==0.8.8"]'
+$ export MODELSENTRY_FICKLING_COMMAND='["uvx","fickling==0.1.13"]'
+$ uv run modelsentry crosscheck --corpus corpus/generated --output crosscheck.md
+```
+
+The latest report is published as [Scanner cross-check](reference/crosscheck.md).
+
+## `modelsentry rules list` and `rules docs`
+
+`rules list` prints every finding rule with its default severity. `rules docs
+--out-dir docs/reference/findings` regenerates the finding catalogue pages from
+`modelsentry/rules.py` (CI fails if the committed pages are stale).
 
 ## `modelsentry corpus build`
 

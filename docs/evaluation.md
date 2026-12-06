@@ -69,21 +69,65 @@ Each sample is validated in the test suite without executing anything:
 
 ### Known limitations
 
-- The benign set is synthetic. Real-world benign models (tiny BERT, tiny GPT-2, a
-  small GGUF) from Hugging Face are deferred; see
-  [ADR 0003](decisions/0003-synthetic-benign-corpus.md).
+- The corpus' benign set is synthetic. Five real Hugging Face checkpoints were
+  scanned by hand for M1 (above); adding them to an automated, pinned benign set is
+  still open (see [ADR 0003](decisions/0003-synthetic-benign-corpus.md)).
 - Keras samples contain `marshal` output, which is specific to the Python minor
   version: byte-for-byte reproducibility holds per Python minor version (3.12 in CI).
 - No ONNX samples yet (ONNX checks start in M2).
 
-## Metrics (defined now, measured from M1)
+## Metrics
 
 | Metric | Definition | Target |
 |---|---|---|
-| Malicious recall | Malicious samples with a finding at or above `expected_severity`, divided by malicious samples | 100% |
-| Benign high/critical FPR | Benign samples with any high or critical finding, divided by benign samples | 0% |
+| Malicious recall | In-scope malicious samples with a finding at or above `expected_severity`, divided by in-scope malicious samples | 100% |
+| Benign high/critical FPR | Benign samples (all formats) with any high or critical finding, divided by benign samples | 0% |
 | Scanner agreement | Confusion matrix against modelscan / fickling / picklescan | reported |
 | Scan time | Wall-clock per artifact | < 5 s for a 500 MB pickle |
+
+"In scope" grows with each milestone: M1 covers pickle, torch-zip, joblib and numpy
+(56 malicious samples); Keras, GGUF and safetensors join in M2.
+
+## Results (M1, 2026-12-06)
+
+| Metric | Result | How measured |
+|---|---|---|
+| Malicious recall (in scope) | **100%** (56/56) | `modelsentry evaluate` (also a CI step) |
+| Benign high/critical FPR | **0%** (0/51 corpus, 0/5 real models) | `modelsentry evaluate`; real models below |
+| Scanner agreement | No sample flagged by another tool was missed; ModelSentry alone covers compressed joblib and `.npy` | [Scanner cross-check](reference/crosscheck.md) |
+| Scan time | 0.74 s for a 512 MiB protocol 4 pickle (process start included); 0.51 s for all five real models together (24 MiB) | `time modelsentry scan`, Apple silicon Mac, Python 3.12 |
+
+### Cross-check summary
+
+| Scanner | Malicious flagged (of 56) | Benign flagged (of 34) | Errors or unsupported |
+|---|---:|---:|---:|
+| ModelSentry | 56 | 0 | 0 |
+| picklescan 1.0.5 | 52 | 0 | 8 |
+| modelscan 0.8.8 | 52 | 0 | 14 |
+| fickling 0.1.13 | 50 | 3 | 21 |
+
+Full matrix and every disagreement: [Scanner cross-check](reference/crosscheck.md).
+
+### Real-world benign models
+
+These public checkpoints were downloaded (never loaded) from Hugging Face on
+2026-12-06 and scanned with the default policy. Each is pinned by revision and
+SHA-256 so the result can be reproduced; this is the first part of the
+[ADR 0003](decisions/0003-synthetic-benign-corpus.md) follow-up (they are not yet
+part of the generated corpus or of CI).
+
+| Repository and file | Revision | Size (bytes) | SHA-256 | Format | Result |
+|---|---|---:|---|---|---|
+| `prajjwal1/bert-tiny` `pytorch_model.bin` | `6f75de8b60a9f8a2fdf7b69cbd86d9e64bcb3837` | 17756393 | `dab2c2bddcfb48ea430ef63fd76d46d67d704487844d967256a50dd7d7fd0a66` | torch-zip | no findings |
+| `hf-internal-testing/tiny-random-bert` `pytorch_model.bin` | `f171d7baecaf37b5da5a3616d8833b9969753535` | 540217 | `9922e8996d0c7e24c7f4e7a5d9c5b7303549f4ee94de0f1138b103014b51be13` | torch-zip | no findings |
+| `hf-internal-testing/tiny-random-gpt2` `pytorch_model.bin` | `71034c5d8bde858ff824298bdedc65515b97d2b9` | 3561811 | `4fab47c129967e0db58e8faf8494e4bd04f2ea79bbe287ac2f90c4183c0194be` | torch-zip | no findings |
+| `sshleifer/tiny-gpt2` `pytorch_model.bin` | `5f91d94bd9cd7190a9f3216ff93cd1dd95f2c7be` | 2514146 | `b706b24034032bdfe765ded5ab6403d201d295a995b790cb24c74becca5c04e6` | legacy (concatenated pickles) | no findings |
+| `julien-c/wine-quality` `sklearn_model.joblib` | `90ef3b74e2728ee35ac84e774fa34d8d7697c60c` | 186819 | `f163e61594190915171651609102ecf30a4dfa23a140f6d28cfa8f06dbda6952` | joblib with NumPy arrays | 3 × `MS-PKL-002` (medium): `sklearn.pipeline.Pipeline`, `StandardScaler`, `SVC` |
+
+The scikit-learn classes are reported as unknown (medium) by design: they run code
+from their own package when loaded. A team that trusts scikit-learn can allow them
+in a custom policy. Two joblib 1.5.2 files written locally (one uncompressed, one
+zlib-compressed, holding float, unicode and object arrays) also scan clean.
 
 ## Reproducing every number on this page
 
@@ -92,4 +136,8 @@ uv sync
 uv run modelsentry corpus build --out corpus/generated --force
 uv run modelsentry corpus verify --dir corpus/generated   # prints the composition table
 uv run pytest -q                                            # validation evidence above
+uv run modelsentry evaluate --dir corpus/generated          # M1 recall and FPR
 ```
+
+The cross-check needs the external tools; see
+[Scanner cross-check](reference/crosscheck.md) for the exact commands.

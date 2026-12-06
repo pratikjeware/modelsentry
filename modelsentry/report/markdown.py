@@ -1,0 +1,91 @@
+"""Markdown reports: the cross-check disagreement report."""
+
+from collections import Counter
+from collections.abc import Sequence
+
+from modelsentry.models.external import Comparison, Verdict
+
+
+def crosscheck_markdown(
+    comparisons: Sequence[Comparison], tool_names: Sequence[str], root: str | None = None
+) -> str:
+    """Render the agreement matrix and every disagreement.
+
+    Args:
+        comparisons: Results of :func:`modelsentry.models.external.crosscheck`.
+        tool_names: Tools in column order.
+        root: Directory prefix to strip from file paths (e.g. the corpus root).
+
+    Returns:
+        Markdown text ending with a newline.
+    """
+    lines = [
+        "# Cross-check: ModelSentry vs other pickle scanners",
+        "",
+        f"{len(comparisons)} files. A tool *agrees* when it flags a file as malicious "
+        "exactly when ModelSentry does (high or critical finding); errors and "
+        "unsupported files count as disagreements.",
+        "",
+        "## Agreement matrix",
+        "",
+        "| Tool | Both flag | Both clear | Only ModelSentry flags | Only tool flags "
+        "| Error / not scanned | Unavailable |",
+        "|---|---:|---:|---:|---:|---:|---:|",
+    ]
+    lines.extend(_matrix_row(name, comparisons) for name in tool_names)
+    if any(c.expected for c in comparisons):
+        lines += ["", "## Ground truth (labelled files)", ""]
+        lines += ["| Scanner | Malicious flagged | Benign flagged |", "|---|---:|---:|"]
+        lines.append(_truth_row("modelsentry", [(c.expected, c.ours) for c in comparisons]))
+        for index, name in enumerate(tool_names):
+            pairs = [(c.expected, c.tools[index].verdict) for c in comparisons]
+            lines.append(_truth_row(name, pairs))
+    lines += ["", "## Disagreements", ""]
+    rows = [
+        f"| `{_display(c.path, root)}` | {c.expected or '-'} | {c.ours} | {t.tool} | {t.verdict} "
+        f"| {_cell(t.detail)} |"
+        for c in comparisons
+        for t in c.disagreements()
+    ]
+    if rows:
+        lines += [
+            "| File | Label | ModelSentry | Tool | Tool verdict | Tool detail |",
+            "|---|---|---|---|---|---|",
+            *rows,
+        ]
+    else:
+        lines.append("None.")
+    return "\n".join(lines) + "\n"
+
+
+def _matrix_row(name: str, comparisons: Sequence[Comparison]) -> str:
+    counts: Counter[str] = Counter()
+    for comparison in comparisons:
+        tool = next(t for t in comparison.tools if t.tool == name)
+        ours = comparison.ours is Verdict.MALICIOUS
+        if tool.verdict is Verdict.UNAVAILABLE:
+            counts["unavailable"] += 1
+        elif tool.verdict in {Verdict.ERROR, Verdict.NOT_SCANNED}:
+            counts["error"] += 1
+        else:
+            theirs = tool.verdict is Verdict.MALICIOUS
+            counts[f"{ours}-{theirs}"] += 1
+    cells = ("True-True", "False-False", "True-False", "False-True", "error", "unavailable")
+    return f"| {name} | " + " | ".join(str(counts[c]) for c in cells) + " |"
+
+
+def _truth_row(name: str, pairs: Sequence[tuple[str | None, Verdict]]) -> str:
+    malicious = [v for label, v in pairs if label == "malicious"]
+    benign = [v for label, v in pairs if label == "benign"]
+    flagged_mal = sum(v is Verdict.MALICIOUS for v in malicious)
+    flagged_ben = sum(v is Verdict.MALICIOUS for v in benign)
+    return f"| {name} | {flagged_mal}/{len(malicious)} | {flagged_ben}/{len(benign)} |"
+
+
+def _display(path: str, root: str | None) -> str:
+    prefix = f"{root.rstrip('/')}/" if root else None
+    return path.removeprefix(prefix) if prefix else path
+
+
+def _cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")

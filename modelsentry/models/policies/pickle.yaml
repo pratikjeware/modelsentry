@@ -1,0 +1,131 @@
+# ModelSentry pickle import policy (README section 6.1, ADR 0004).
+#
+# Every global a pickle imports (GLOBAL, STACK_GLOBAL, INST, getattr/import chains)
+# is classified against this file:
+#   deny  -> MS-PKL-001 at the entry's severity (critical unless stated)
+#   allow -> no finding
+#   other -> MS-PKL-002 (unknown, medium)
+# Deny wins over allow. In `deny`, `names: "*"` matches every name in the module
+# AND in its submodules (e.g. `os` also covers `os.path`); in `allow`, it matches
+# every name in that exact module only. Names are matched exactly, never as prefixes. Sources consulted: README 6.1, picklescan 1.0.5 and modelscan 0.8.8
+# deny lists, CPython 3.12 stdlib docs.
+version: 1
+
+deny:
+  # Process execution and shells.
+  - {module: os, names: "*"}
+  - {module: posix, names: "*"}
+  - {module: nt, names: "*"}
+  - {module: subprocess, names: "*"}
+  - {module: commands, names: "*"}        # Python 2; pickle maps it to subprocess.
+  - {module: pty, names: "*"}
+  - {module: posixpath, names: "*"}       # Reaches os via attribute traversal.
+  - {module: ntpath, names: "*"}
+  - {module: platform, names: [popen]}
+  - {module: asyncio.subprocess, names: "*"}
+  - {module: multiprocessing, names: "*"}
+  - {module: _posixsubprocess, names: "*"}
+  # Arbitrary code evaluation and dynamic import.
+  - module: builtins
+    names: [eval, exec, compile, __import__, getattr, setattr, delattr, open,
+            breakpoint, input, globals, locals, vars, help, memoryview]
+  - {module: importlib, names: "*"}
+  - {module: runpy, names: "*"}
+  - {module: code, names: "*"}
+  - {module: codeop, names: "*"}
+  - {module: types, names: [CodeType, FunctionType, ModuleType, MethodType]}
+  - {module: marshal, names: "*"}
+  - {module: ctypes, names: "*"}
+  - {module: cffi, names: "*"}
+  - {module: pydoc, names: [locate, pipepager, tempfilepager, pager]}
+  - {module: sys, names: "*"}
+  - {module: site, names: "*"}
+  - {module: operator, names: [attrgetter, methodcaller, itemgetter]}
+  - {module: functools, names: [reduce]}
+  - {module: timeit, names: "*"}
+  - {module: cProfile, names: "*"}
+  - {module: profile, names: "*"}
+  - {module: trace, names: "*"}
+  - {module: pdb, names: "*"}
+  - {module: bdb, names: "*"}
+  - {module: numpy.testing._private.utils, names: [runstring]}
+  - {module: venv, names: "*"}
+  - {module: pip, names: "*"}
+  - {module: ensurepip, names: "*"}
+  # Nested deserialisation (the inner payload runs on load).
+  - {module: pickle, names: "*"}
+  - {module: _pickle, names: "*"}
+  - {module: cPickle, names: "*"}
+  - {module: dill, names: "*"}
+  - {module: cloudpickle, names: "*"}
+  - {module: shelve, names: "*"}
+  - {module: joblib, names: [load]}
+  - {module: numpy, names: [load]}
+  - {module: torch, names: [load]}
+  - {module: torch.serialization, names: [load]}
+  - {module: torch.storage, names: [_load_from_bytes]}
+  - {module: torch.jit, names: [load]}
+  - {module: torch.hub, names: [load, load_state_dict_from_url, download_url_to_file]}
+  - {module: yaml, names: [load, unsafe_load, full_load, load_all, unsafe_load_all]}
+  # Network access.
+  - {module: socket, names: "*"}
+  - {module: _socket, names: "*"}
+  - {module: ssl, names: "*"}
+  - {module: http, names: "*"}
+  - {module: urllib, names: "*"}
+  - {module: urllib2, names: "*"}
+  - {module: requests, names: "*"}
+  - {module: httpx, names: "*"}
+  - {module: aiohttp, names: "*"}
+  - {module: ftplib, names: "*"}
+  - {module: smtplib, names: "*"}
+  - {module: telnetlib, names: "*"}
+  - {module: xmlrpc, names: "*"}
+  - {module: webbrowser, names: "*"}
+  - {module: socketserver, names: "*"}
+  # Filesystem modification and archive extraction.
+  - {module: shutil, names: "*"}
+  - {module: tempfile, names: "*"}
+  - {module: io, names: [open, FileIO, open_code]}
+  - {module: _io, names: [open, FileIO, open_code]}
+  - {module: pathlib, names: "*"}
+  - {module: tarfile, names: "*"}
+  - {module: zipfile, names: "*"}
+  - {module: glob, names: "*"}
+  - {module: fileinput, names: "*"}
+
+allow:
+  # Python built-in data types that pickle.dumps emits for plain data.
+  - module: builtins
+    names: [set, frozenset, bytearray, slice, range, complex, object, int, float,
+            str, bytes, bool, list, dict, tuple, Ellipsis, NotImplemented]
+  - {module: copyreg, names: [_reconstructor, __newobj__, __newobj_ex__]}
+  - {module: _codecs, names: [encode]}    # Protocol 0-2 encoding of bytes.
+  - {module: collections, names: [OrderedDict, defaultdict, deque, Counter]}
+  - {module: datetime, names: [datetime, date, time, timedelta, timezone]}
+  - {module: decimal, names: [Decimal]}
+  - {module: fractions, names: [Fraction]}
+  - {module: uuid, names: [UUID]}
+  # PyTorch checkpoints (torch/_utils.py, torch/storage.py, torch/serialization.py).
+  - module: torch._utils
+    names: [_rebuild_tensor, _rebuild_tensor_v2, _rebuild_tensor_v3, _rebuild_parameter,
+            _rebuild_parameter_with_state, _rebuild_sparse_tensor, _rebuild_nested_tensor,
+            _rebuild_device_tensor_from_numpy, _rebuild_qtensor, _rebuild_meta_tensor_no_storage,
+            _rebuild_wrapper_subclass]
+  - module: torch
+    names: [Size, Tensor, device, dtype, float32, float16, bfloat16, float64, int64, int32,
+            int16, int8, uint8, bool, complex64, complex128, layout, memory_format,
+            FloatStorage, DoubleStorage, HalfStorage, BFloat16Storage, LongStorage,
+            IntStorage, ShortStorage, CharStorage, ByteStorage, BoolStorage,
+            ComplexFloatStorage, ComplexDoubleStorage, QUInt8Storage, QInt8Storage,
+            QInt32Storage, UntypedStorage, per_tensor_affine, per_channel_affine]
+  - {module: torch.nn.parameter, names: [Parameter]}
+  - {module: torch.storage, names: [TypedStorage, UntypedStorage]}
+  - {module: torch.serialization, names: [_get_layout]}
+  # NumPy arrays and scalars (numpy/core and numpy/_core in NumPy 2).
+  - {module: numpy, names: [ndarray, dtype]}
+  - {module: numpy.core.multiarray, names: [_reconstruct, scalar]}
+  - {module: numpy._core.multiarray, names: [_reconstruct, scalar]}
+  - {module: numpy.dtypes, names: "*"}
+  # joblib containers (joblib/numpy_pickle.py).
+  - {module: joblib.numpy_pickle, names: [NumpyArrayWrapper]}

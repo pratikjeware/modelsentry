@@ -5,11 +5,13 @@ find code execution hidden in model files (pickle, PyTorch, joblib, NumPy, Keras
 GGUF chat templates) and poisoned tool descriptions, shadowing and rug pulls in MCP
 servers, without ever loading or running the artifact it inspects.
 
-!!! info "Project status: milestone M0 complete"
-    M0 delivers the foundations: the project scaffold, every CI quality gate and a
+!!! info "Project status: milestone M1 complete"
+    M0 delivered the foundations: the project scaffold, every CI quality gate and a
     **safe, labelled sample corpus** of 71 malicious (defanged) and 51 benign
-    artifacts that later milestones are measured against. The scanners themselves
-    arrive from M1 onwards; see the [roadmap](https://github.com/pratikjeware/modelsentry#7-milestone-based-implementation-plan).
+    artifacts. M1 adds the **pickle scanner** (`modelsentry scan`) for raw pickles,
+    PyTorch, joblib and NumPy files: it detects all 56 in-scope malicious samples
+    with no high or critical finding on any benign one. Keras, GGUF and safetensors
+    analysis follows in M2; see the [roadmap](https://github.com/pratikjeware/modelsentry#7-milestone-based-implementation-plan).
 
 ## Where to start
 
@@ -18,6 +20,8 @@ servers, without ever loading or running the artifact it inspects.
 - [Architecture](architecture.md) and [Threat model](threat-model.md): how the tool is
   built and what it defends against.
 - [Evaluation](evaluation.md): how the corpus is labelled and how to reproduce every number.
+- [Finding catalogue](reference/findings/index.md): every rule ModelSentry reports.
+- [Scanner cross-check](reference/crosscheck.md): ModelSentry compared with picklescan, modelscan and fickling.
 - [Corpus catalogue](reference/corpus.md): every sample, generated from source.
 - [Development](development.md): contributing, quality gates, adding a corpus sample.
 

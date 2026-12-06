@@ -3,21 +3,70 @@
 Settings are typed (`pydantic-settings`) and read, in order of precedence, from
 command-line options, environment variables, then a `.env` file in the working
 directory (git-ignored; copy `.env.example`). Every setting has a safe default.
-No secrets are needed in M0; when they are (for example a Hugging Face token in M6)
+No secrets are needed so far; when they are (for example a Hugging Face token in M6)
 they will only be read from the environment.
 
 | Setting (env var) | Type | Default | CLI override | Effect |
 |---|---|---|---|---|
 | `MODELSENTRY_LOG_LEVEL` | `DEBUG` \| `INFO` \| `WARNING` \| `ERROR` | `INFO` | `--log-level` | Minimum level of emitted log records. Invalid values fail at startup. |
 | `MODELSENTRY_LOG_JSON` | bool | `false` | `--log-json/--no-log-json` | Emit one JSON object per log line (`time`, `level`, `logger`, `message`, plus structured fields such as `sample_id`). |
-| `MODELSENTRY_CORPUS_DIR` | path | `corpus/generated` | `--out` (build), `--dir` (verify) | Where the corpus is written and verified. |
+| `MODELSENTRY_CORPUS_DIR` | path | `corpus/generated` | `--out` (build), `--dir` (verify, evaluate) | Where the corpus is written and verified. |
+| `MODELSENTRY_PICKLE_POLICY` | path | built-in policy | `--policy` | YAML allow/deny policy for pickle imports (see below). An invalid file is a configuration error (exit 2). |
+| `MODELSENTRY_MAX_STREAM_BYTES` | int > 0 | `4294967296` (4 GiB) | | Bytes read from any one stream, after decompression. Bounds decompression bombs. |
+| `MODELSENTRY_MAX_OPCODES` | int > 0 | `10000000` | | Pickle opcodes analysed per stream. |
+| `MODELSENTRY_MAX_MEMBERS` | int > 0 | `10000` | | Zip or tar members inspected per archive. |
+| `MODELSENTRY_MAX_STREAMS` | int > 0 | `64` | | Back-to-back pickle streams analysed per file (legacy PyTorch files hold several). |
+| `MODELSENTRY_MAX_DEPTH` | int > 0 | `4` | | Nesting depth of containers and embedded pickles. |
+| `MODELSENTRY_PICKLESCAN_COMMAND` | JSON list of strings | `["picklescan"]` | | Command prefix that runs picklescan in `crosscheck`. |
+| `MODELSENTRY_MODELSCAN_COMMAND` | JSON list of strings | `["modelscan"]` | | Command prefix that runs modelscan in `crosscheck`. |
+| `MODELSENTRY_FICKLING_COMMAND` | JSON list of strings | `["fickling"]` | | Command prefix that runs fickling in `crosscheck`. |
+| `MODELSENTRY_CROSSCHECK_TIMEOUT` | float > 0 | `120` | | Seconds each external tool may run per file. |
+
+Reaching any `MAX_*` limit stops the analysis of that stream or archive and reports
+`MS-SCAN-001` at **high** severity, so a file can never pass a scan by being too big
+or too deeply nested.
 
 Example `.env`:
 
 ```dotenv
 MODELSENTRY_LOG_LEVEL=DEBUG
 MODELSENTRY_LOG_JSON=true
+MODELSENTRY_PICKLESCAN_COMMAND='["uvx","picklescan==1.0.5"]'
 ```
+
+## Pickle policy
+
+The built-in policy is
+[`modelsentry/models/policies/pickle.yaml`](https://github.com/pratikjeware/modelsentry/blob/main/modelsentry/models/policies/pickle.yaml).
+A custom policy **replaces** it (copy the built-in file as a starting point). Format:
+
+```yaml
+version: 1
+deny:
+  - module: os            # module name as pickle spells it
+    names: "*"            # every name in os and in its submodules
+  - module: builtins
+    names: [eval, exec]   # only these names
+    severity: critical    # optional; default critical
+allow:
+  - module: collections
+    names: [OrderedDict]
+  - module: mylib.models  # your own classes
+    names: "*"            # every name in exactly this module (not submodules)
+```
+
+How an import `module.name` is classified (ADR 0004):
+
+1. It is checked under every spelling pickle could resolve it to: the Python 2
+   alias (`__builtin__` is `builtins`) and, for dotted names such as
+   `os.path.join`, every intermediate attribute.
+2. If any spelling matches `deny`, the result is `MS-PKL-001` at the entry's
+   severity. **Deny always wins over allow.**
+3. Otherwise, if it matches `allow`, it is silent.
+4. Otherwise it is `MS-PKL-002` (medium): unknown code that runs on load.
+
+The file is read with `yaml.safe_load`, capped at 1 MiB and validated strictly
+(unknown keys, wrong types and bad severities are errors).
 
 ## Fixed limits
 

@@ -58,6 +58,12 @@ repos:
         language: system
         files: ^modelsentry/corpus/
         pass_filenames: false
+      - id: finding-pages
+        name: finding catalogue pages are current
+        entry: uv run modelsentry rules docs --out-dir docs/reference/findings
+        language: system
+        files: ^modelsentry/rules\.py$
+        pass_filenames: false
       - id: pytest
         name: pytest with coverage
         entry: uv run pytest -q --cov=modelsentry --cov-fail-under=85

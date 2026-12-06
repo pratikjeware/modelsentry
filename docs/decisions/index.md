@@ -9,3 +9,5 @@ new ADR that supersedes the old one.
 | [0001](0001-tooling-and-quality-gates.md) | Tooling and quality gates | Accepted |
 | [0002](0002-generated-corpus.md) | Generated, defanged corpus built from code | Accepted |
 | [0003](0003-synthetic-benign-corpus.md) | Synthetic benign corpus for M0 | Accepted |
+| [0004](0004-static-pickle-analyzer.md) | Static pickle analyzer | Accepted |
+| [0005](0005-external-crosscheck.md) | Cross-checking against external scanners | Accepted |

@@ -33,6 +33,8 @@ Run the full set locally before pushing; CI (`.github/workflows/ci.yml`) runs th
 | Secrets | `gitleaks git --redact .` |
 | Docs | `uv run mkdocs build --strict` |
 | Corpus | `uv run modelsentry corpus build --out /tmp/c --force && uv run modelsentry corpus verify --dir /tmp/c` |
+| Detection gate | `uv run modelsentry evaluate --dir /tmp/c` (100% in-scope recall, 0 high/critical on benign) |
+| Finding pages current | `uv run modelsentry rules docs --out-dir docs/reference/findings && git diff --exit-code docs/reference/findings` |
 
 Doctests in `modelsentry/` run as part of `pytest`.
 
@@ -62,12 +64,42 @@ Doctests in `modelsentry/` run as part of `pytest`.
    (the pre-commit hook and a test enforce this).
 6. Update [Evaluation](evaluation.md) counts if they changed and add a CHANGELOG entry.
 
+## Changing the pickle policy
+
+The built-in policy is `modelsentry/models/policies/pickle.yaml` (format in
+[Configuration](configuration.md#pickle-policy)).
+
+1. **Deny** an entry when loading it can run code, touch the filesystem or network,
+   or load another serialised object. Cite the reason in a YAML comment.
+2. **Allow** only plain data types and reconstruction helpers whose behaviour is
+   fixed (e.g. `torch._utils._rebuild_tensor_v2`). Never allow a module wildcard for
+   a package that contains loaders.
+3. Add a test in `tests/test_policy.py` (positive and negative) and, for a new attack
+   technique, a corpus sample (below) so `evaluate` measures it.
+
+## Adding a finding rule
+
+1. Add a `Rule` to `modelsentry/rules.py` (ID, title, default severity, summary,
+   description, example, remediation, false positives, references) and append it to
+   `RULES`. IDs are never reused.
+2. Report it from the analyzer through `StreamContext.finding(rule, ...)`.
+   `tests/test_rules.py` fails if a catalogued rule is never reported.
+3. Regenerate the pages:
+   `uv run modelsentry rules docs --out-dir docs/reference/findings`, and add the new
+   page to the `Findings` section of `mkdocs.yml` (a test checks this; the
+   pre-commit hook and CI check that the pages are current).
+
 ## Project layout
 
 ```text
 modelsentry/            package
   cli.py config.py log.py errors.py
+  findings.py rules.py  finding model and catalogue (M1)
+  evaluate.py           corpus scoring (M1)
   corpus/               safe corpus generator (M0)
+  models/               model scanner: sniffing, streams, pickle walker, policy (M1)
+    policies/pickle.yaml  built-in allow/deny policy
+  report/               table, JSON and Markdown reports (M1)
 rules/semgrep/          project Semgrep rules + rule tests
 tests/                  pytest suite (+ recording unpickler harness)
 docs/                   MkDocs site (this documentation)

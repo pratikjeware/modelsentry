@@ -1,6 +1,6 @@
 # Threat model
 
-Scope: ModelSentry as of M0 (corpus generator, CLI and CI) plus the assumptions every
+Scope: ModelSentry as of M1 (corpus generator, model scanner, CLI and CI) plus the assumptions every
 later milestone inherits. The model is revisited at each milestone.
 
 ## Assets
@@ -20,7 +20,7 @@ later milestone inherits. The model is revisited at each milestone.
   samples, secrets or a weakened gate into the repository.
 - **Curious user** running the CLI on hostile directories (e.g. a tampered corpus).
 
-## Attack surface (M0)
+## Attack surface
 
 | Surface | Entry point | Controls |
 |---|---|---|
@@ -28,6 +28,9 @@ later milestone inherits. The model is revisited at each milestone.
 | `corpus build` output dir | `--out` | Refuses non-empty directories without `--force`; never deletes files; paths are constants checked to stay inside the directory. |
 | Corpus contents | Generated malicious samples | Defanged payloads only; generator never loads/executes; files not committed; CI test proves no canary file appears and only `127.0.0.1:9` URLs exist. |
 | Dependencies | `uv.lock`, GitHub Actions | Locked versions, `pip-audit` in CI, actions pinned to commit SHAs, gitleaks binary checksum-verified. |
+| `scan` input (M1) | Any file or directory a user points at: hostile pickles, archives, compressed streams | Never loaded or unpickled (AST test + Semgrep); `pickletools.genops` decoding only; per-stream byte cap applied after decompression (decompression bombs); caps on opcodes, archive members, concatenated streams and nesting depth, each reported as a **high** finding rather than silently truncated; symlinks are never followed; corrupt containers become findings, not crashes. |
+| Policy file (M1) | `--policy`, `MODELSENTRY_PICKLE_POLICY` | `yaml.safe_load` only, 1 MiB cap, strict schema; deny wins over allow, so a policy cannot accidentally allow a denied global through another spelling. |
+| External scanners (M1) | `crosscheck` | Separate processes, argv list without a shell, timeout, temporary output directory; commands come from typed settings; versions pinned through `uvx`; not part of CI. |
 | Source code | PRs | ruff, mypy strict, bandit, Semgrep `p/python` + project rules, gitleaks, tests (A.4). |
 
 ## STRIDE
@@ -38,7 +41,9 @@ later milestone inherits. The model is revisited at each milestone.
 | **T**ampering | Edited `labels.csv` pointing outside the corpus (`../`) | Path validation and containment checks; symlinks refused. |
 | **R**epudiation | Unclear which corpus version produced a metric | Builds are byte-reproducible per Python minor version; `labels.csv` hashes pin each artifact. |
 | **I**nformation disclosure | Real secrets or endpoints in samples | Canary values only; gitleaks in CI and pre-commit; URL test. |
-| **D**enial of service | Huge `labels.csv` or artifact | 1 MiB / 16 MiB caps before reading. |
+| **D**enial of service | Huge `labels.csv` or artifact; a zip/gzip bomb or a billion-opcode pickle given to `scan` | 1 MiB / 16 MiB caps before reading; `ScanLimits` on bytes, opcodes, members, streams and depth, each surfaced as `MS-SCAN-001`. |
+| **S**poofing (M1) | A malicious pickle hiding its import: `STACK_GLOBAL` with memoised strings, `getattr(__import__('os'), 'system')`, a Python 2 alias, `posixpath` + `os.system` | Symbolic stack and memo, dynamic import resolution, every alias and traversal spelling checked against the deny list; non-constant imports are high (`MS-PKL-003`). |
+| **T**ampering (M1) | Payload hidden in a place a naive walker skips: nested pickle bytes, joblib array data, a second concatenated stream, an `.npy` member | Embedded pickles scanned recursively; joblib arrays skipped only by their computed size; all streams scanned; every container member considered. |
 | **E**levation of privilege | Executing a sample via `pickle.load`, `torch.load`, template render | Banned by AST test and Semgrep rules; malicious samples are defanged anyway. |
 
 ## MITRE ATLAS mapping
@@ -50,9 +55,24 @@ against `dist/ATLAS.yaml` in [mitre-atlas/atlas-data](https://github.com/mitre-a
 (that file is marked deprecated upstream, so re-check against the current data
 release when the finding catalogue is written in M7).
 
-## Out of scope (M0)
+## Residual risks (M1)
 
-- Detecting anything (scanners start in M1).
+- **Allow-listed gadgets.** A global on the allow list that can be abused (for
+  example a class whose `__setstate__` does more than its name suggests) is not
+  flagged. The allow list is kept to plain data types and well-known
+  reconstruction helpers for this reason.
+- **Unknown classes are medium, not high.** Custom classes (scikit-learn estimators,
+  user models) are reported as `MS-PKL-002` without failing the default gate
+  (`--fail-on high`). Use `--fail-on medium` for strict environments.
+- **Formats not yet analysed** (Keras, GGUF, safetensors, ONNX) appear as
+  informational findings until M2; LZ4-compressed joblib is reported but not
+  decompressed.
+- **Bugs in the standard library parsers** we rely on (`zipfile`, `tarfile`,
+  `gzip`, `pickletools`) are inherited; they are only ever used to read, never to
+  extract to disk.
+
+## Out of scope
+
 - Backdoored weights / data poisoning (non-goal in the plan).
 - MCP servers and the Docker sandbox (M3/M4).
 - Protecting against a malicious maintainer with write access to `main`.

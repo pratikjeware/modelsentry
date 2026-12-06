@@ -1,11 +1,16 @@
 """Command-line interface (``modelsentry``).
 
 Commands are thin: they parse options, call pure library functions and render the
-result. Expected failures (:class:`~modelsentry.errors.ModelSentryError`) become a
-logged, actionable message and exit code 1; usage errors exit with code 2.
+result. Exit codes:
+
+* ``corpus`` commands: 0 success, 1 expected failure (message logged), 2 usage error;
+* ``scan``, ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or
+  above ``--fail-on`` / gate failed, 2 usage or configuration error (for example an
+  invalid policy file).
 """
 
 import logging
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
 
@@ -24,7 +29,16 @@ from modelsentry.corpus.build import (
 )
 from modelsentry.corpus.catalogue import all_samples
 from modelsentry.errors import ModelSentryError
+from modelsentry.evaluate import M1_FORMATS, Evaluation, evaluate_corpus
+from modelsentry.findings import ScanResult, Severity
 from modelsentry.log import configure_logging
+from modelsentry.models.external import crosscheck, default_tools
+from modelsentry.models.policy import default_policy, load_policy
+from modelsentry.models.scanner import Scanner
+from modelsentry.report.json_out import scan_json
+from modelsentry.report.markdown import crosscheck_markdown
+from modelsentry.report.tty import evaluation_table, findings_table
+from modelsentry.rules import RULES, index_page, rule_page
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +53,23 @@ corpus_app = typer.Typer(
     no_args_is_help=True,
 )
 app.add_typer(corpus_app, name="corpus")
+rules_app = typer.Typer(
+    help="List finding rules and generate their reference pages.", no_args_is_help=True
+)
+app.add_typer(rules_app, name="rules")
+
+_CONFIG_ERROR = 2
+_PICKLE_FAMILY = frozenset({"pickle", "torch-zip", "npz", "numpy", "tar"})
+_ExistingPaths = Annotated[
+    list[Path], typer.Argument(exists=True, help="Files or directories to scan.")
+]
+
+
+class OutputFormat(StrEnum):
+    """Report formats of ``modelsentry scan``."""
+
+    TABLE = "table"
+    JSON = "json"
 
 
 def _version_callback(value: bool) -> None:
@@ -58,6 +89,10 @@ def main(
         bool | None,
         typer.Option("--log-json/--no-log-json", help="Emit structured JSON logs on stderr."),
     ] = None,
+    policy: Annotated[
+        Path | None,
+        typer.Option(help="Pickle policy YAML. Default: MODELSENTRY_PICKLE_POLICY or built-in."),
+    ] = None,
     version: Annotated[
         bool,
         typer.Option("--version", callback=_version_callback, is_eager=True, help="Show version."),
@@ -72,6 +107,8 @@ def main(
         settings.log_level = log_level
     if log_json is not None:
         settings.log_json = log_json
+    if policy is not None:
+        settings.pickle_policy = policy
     configure_logging(settings.log_level, json_output=settings.log_json)
     ctx.obj = settings
 
@@ -143,6 +180,160 @@ def corpus_catalogue(
         output.write_text(text, encoding="utf-8")
 
 
+@app.command("scan")
+def scan(
+    ctx: typer.Context,
+    paths: _ExistingPaths,
+    output_format: Annotated[
+        OutputFormat, typer.Option("--format", help="Report format.")
+    ] = OutputFormat.TABLE,
+    output: Annotated[Path | None, typer.Option(help="Write the report to this file.")] = None,
+    fail_on: Annotated[
+        Severity, typer.Option(help="Exit with code 1 if any finding is at least this severe.")
+    ] = Severity.HIGH,
+) -> None:
+    """Scan model files for code execution (pickle, PyTorch, joblib, NumPy).
+
+    Files are analysed statically: nothing is loaded, unpickled or executed.
+    Directories are scanned recursively.
+
+    Usage example: modelsentry scan model.pt --fail-on high --format json --output report.json
+    """
+    results = _scanner(ctx).scan_paths(paths)
+    if output_format is OutputFormat.JSON:
+        _write(scan_json(results), output)
+    elif output is None:
+        Console().print(findings_table(results))
+    else:
+        with output.open("w", encoding="utf-8") as handle:
+            Console(file=handle, width=200).print(findings_table(results))
+    failing = sum(len(result.at_or_above(fail_on)) for result in results)
+    if failing:
+        logger.warning("%d finding(s) at or above %s", failing, fail_on)
+        raise typer.Exit(code=1)
+
+
+@app.command("evaluate")
+def evaluate(
+    ctx: typer.Context,
+    directory: Annotated[
+        Path | None,
+        typer.Option("--dir", help="Corpus directory. Default: MODELSENTRY_CORPUS_DIR."),
+    ] = None,
+) -> None:
+    """Score the scanner against the labelled corpus (M1 gate).
+
+    Passes (exit 0) when every malicious pickle, PyTorch, joblib and NumPy sample is
+    detected at its expected severity and no benign sample has a high or critical
+    finding. Missed samples and false positives are listed.
+
+    Usage example: modelsentry evaluate --dir corpus/generated
+    """
+    corpus_dir = directory or _settings(ctx).corpus_dir
+    scanner = _scanner(ctx)
+    try:
+        evaluation = evaluate_corpus(corpus_dir, scanner, M1_FORMATS)
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    _report_evaluation(evaluation)
+    if not evaluation.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("crosscheck")
+def crosscheck_command(
+    ctx: typer.Context,
+    paths: Annotated[
+        list[Path] | None, typer.Argument(exists=True, help="Files or directories.")
+    ] = None,
+    corpus: Annotated[
+        Path | None,
+        typer.Option(help="Cross-check the pickle-format samples of a labelled corpus."),
+    ] = None,
+    tool: Annotated[
+        list[str] | None,
+        typer.Option(
+            help="Tool to run (repeatable): picklescan, modelscan, fickling. Default: all."
+        ),
+    ] = None,
+    output: Annotated[Path | None, typer.Option(help="Write the Markdown report here.")] = None,
+) -> None:
+    """Compare ModelSentry with picklescan, modelscan and fickling.
+
+    Runs each tool as a separate process (configure commands with
+    MODELSENTRY_PICKLESCAN_COMMAND etc.) on every pickle-format file and prints an
+    agreement matrix plus every disagreement as Markdown. Exits with code 1 if a
+    tool disagrees with ModelSentry.
+
+    Usage example: modelsentry crosscheck --corpus corpus/generated --output crosscheck.md
+    """
+    settings = _settings(ctx)
+    tools = [t for t in default_tools(settings.tool_commands()) if not tool or t.name in tool]
+    if tool and len(tools) != len(set(tool)):
+        msg = "choose from picklescan, modelscan, fickling"
+        raise typer.BadParameter(msg, param_hint="--tool")
+    scanner = _scanner(ctx)
+    results, labels = _crosscheck_inputs(scanner, paths or [], corpus)
+    comparisons = crosscheck(results, tools, timeout=settings.crosscheck_timeout, labels=labels)
+    root = str(corpus.resolve()) if corpus else None
+    _write(crosscheck_markdown(comparisons, [t.name for t in tools], root), output)
+    if any(c.disagreements() for c in comparisons):
+        raise typer.Exit(code=1)
+
+
+def _crosscheck_inputs(
+    scanner: Scanner, paths: list[Path], corpus: Path | None
+) -> tuple[list[ScanResult], dict[str, str]]:
+    labels: dict[str, str] = {}
+    if corpus is not None:
+        try:
+            evaluation = evaluate_corpus(corpus, scanner, M1_FORMATS)
+        except ModelSentryError as exc:
+            _fail(exc, _CONFIG_ERROR)
+        selected = [o for o in evaluation.outcomes if o.artifact_format in M1_FORMATS]
+        labels = {o.result.path: str(o.label) for o in selected}
+        return [o.result for o in selected], labels
+    results = scanner.scan_paths(paths)
+    kept = [
+        r
+        for r in results
+        if r.artifact_format in _PICKLE_FAMILY or r.artifact_format.endswith("-compressed")
+    ]
+    if len(kept) < len(results):
+        logger.info("skipped %d file(s) that are not pickle-based", len(results) - len(kept))
+    return kept, labels
+
+
+@rules_app.command("list")
+def rules_list() -> None:
+    """List every finding rule with its default severity.
+
+    Usage example: modelsentry rules list
+    """
+    table = Table(title="Finding rules")
+    for column in ("ID", "Default severity", "Title"):
+        table.add_column(column)
+    for rule in RULES:
+        table.add_row(rule.rule_id, str(rule.severity), rule.title)
+    Console().print(table)
+
+
+@rules_app.command("docs")
+def rules_docs(
+    out_dir: Annotated[Path, typer.Option(help="Directory for the generated pages.")] = Path(
+        "docs/reference/findings"
+    ),
+) -> None:
+    """Generate one Markdown reference page per rule plus an index.
+
+    Usage example: modelsentry rules docs --out-dir docs/reference/findings
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "index.md").write_text(index_page(), encoding="utf-8")
+    for rule in RULES:
+        (out_dir / rule.doc_path).write_text(rule_page(rule), encoding="utf-8")
+
+
 def _settings(ctx: typer.Context) -> Settings:
     settings = ctx.find_root().obj
     if not isinstance(settings, Settings):
@@ -151,9 +342,35 @@ def _settings(ctx: typer.Context) -> Settings:
     return settings
 
 
-def _fail(exc: ModelSentryError) -> NoReturn:
+def _fail(exc: ModelSentryError, code: int = 1) -> NoReturn:
     logger.error("%s", exc)
-    raise typer.Exit(code=1) from exc
+    raise typer.Exit(code=code) from exc
+
+
+def _scanner(ctx: typer.Context) -> Scanner:
+    settings = _settings(ctx)
+    try:
+        loaded = load_policy(settings.pickle_policy) if settings.pickle_policy else default_policy()
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    return Scanner(loaded, settings.scan_limits())
+
+
+def _write(text: str, output: Path | None) -> None:
+    if output is None:
+        typer.echo(text, nl=False)
+    else:
+        output.write_text(text, encoding="utf-8")
+
+
+def _report_evaluation(evaluation: Evaluation) -> None:
+    Console().print(evaluation_table(evaluation))
+    for outcome in evaluation.missed:
+        logger.error(
+            "missed %s (%s): %s", outcome.sample_id, outcome.artifact_format, outcome.result.path
+        )
+    for outcome in evaluation.false_positives:
+        logger.error("false positive %s: %s", outcome.sample_id, outcome.result.path)
 
 
 def _print_summary(summary: CorpusSummary, title: str) -> None:
