@@ -2,11 +2,11 @@
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
 
-| Exit code | `scan`, `evaluate`, `crosscheck` | `corpus` commands |
-|---|---|---|
-| `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success |
-| `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees | Expected failure (message logged) |
-| `2` | Invalid usage or configuration (bad option, missing path, invalid policy) | Invalid usage |
+| Exit code | `scan`, `evaluate`, `crosscheck` | `corpus` commands | `mcp list` |
+|---|---|---|---|
+| `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success | Success |
+| `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees | Expected failure (message logged) | A server entry could not be understood |
+| `2` | Invalid usage or configuration (bad option, missing path, invalid policy) | Invalid usage | Invalid usage, or not an MCP configuration |
 
 ## Global options
 
@@ -99,6 +99,36 @@ The JSON report (`--format json`) has this shape (shortened to one finding):
   ]
 }
 ```
+
+## `modelsentry mcp list`
+
+Lists the servers that MCP client configurations start or connect to. Nothing is started or
+contacted. Reads the files of Claude Desktop (`claude_desktop_config.json`), Claude Code
+(`.mcp.json`, `~/.claude.json`), Cursor (`.cursor/mcp.json`) and VS Code
+(`.vscode/mcp.json`), whatever they are called.
+
+Values of environment variables and headers are never shown, only their names. **Arguments
+and URLs are printed in full**, so do not publish the output if they contain secrets.
+
+| Option | Default | Effect |
+|---|---|---|
+| `CONFIGS...` | required | Configuration files. |
+
+```console
+$ uv run modelsentry mcp list .mcp.json
+                                            MCP servers
+┏━━━━━━━━━━━┳━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┓
+┃ Config    ┃ Section    ┃ Server ┃ Transport ┃ Target                        ┃ Variables, headers ┃
+┡━━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━┩
+│ .mcp.json │ mcpServers │ files  │ stdio     │ npx -y                        │ LOG                │
+│           │            │        │           │ @modelcontextprotocol/server- │                    │
+│           │            │        │           │ filesystem .                  │                    │
+│ .mcp.json │ mcpServers │ docs   │ http      │ https://example.com/mcp       │ Authorization      │
+└───────────┴────────────┴────────┴───────────┴───────────────────────────────┴────────────────────┘
+```
+
+An entry that cannot be understood is logged as an error (exit code 1) and does not hide the
+others.
 
 ## `modelsentry evaluate`
 

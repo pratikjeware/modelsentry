@@ -4,6 +4,8 @@ Commands are thin: they parse options, call pure library functions and render th
 result. Exit codes:
 
 * ``corpus`` commands: 0 success, 1 expected failure (message logged), 2 usage error;
+* ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
+  an MCP configuration;
 * ``scan``, ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or
   above ``--fail-on`` / gate failed, 2 usage or configuration error (for example an
   invalid policy file).
@@ -32,12 +34,13 @@ from modelsentry.errors import ModelSentryError
 from modelsentry.evaluate import PICKLE_FORMATS, Evaluation, evaluate_corpus
 from modelsentry.findings import ScanResult, Severity
 from modelsentry.log import configure_logging
+from modelsentry.mcp.config_parse import McpConfig, load_config
 from modelsentry.models.external import crosscheck, default_tools
 from modelsentry.models.policy import default_policy, load_policy
 from modelsentry.models.scanner import Scanner
 from modelsentry.report.json_out import scan_json
 from modelsentry.report.markdown import crosscheck_markdown
-from modelsentry.report.tty import evaluation_table, findings_table
+from modelsentry.report.tty import evaluation_table, findings_table, servers_table
 from modelsentry.rules import RULES, index_page, rule_page
 
 logger = logging.getLogger(__name__)
@@ -57,6 +60,8 @@ rules_app = typer.Typer(
     help="List finding rules and generate their reference pages.", no_args_is_help=True
 )
 app.add_typer(rules_app, name="rules")
+mcp_app = typer.Typer(help="Inspect MCP client configurations.", no_args_is_help=True)
+app.add_typer(mcp_app, name="mcp")
 
 _CONFIG_ERROR = 2
 _PICKLE_FAMILY = frozenset({"pickle", "torch-zip", "npz", "numpy", "tar"})
@@ -304,6 +309,34 @@ def _crosscheck_inputs(
     if len(kept) < len(results):
         logger.info("skipped %d file(s) that are not pickle-based", len(results) - len(kept))
     return kept, labels
+
+
+@mcp_app.command("list")
+def mcp_list(
+    configs: Annotated[
+        list[Path], typer.Argument(exists=True, dir_okay=False, help="Client configuration files.")
+    ],
+) -> None:
+    """List the servers that MCP client configurations start or connect to.
+
+    Reads the formats of Claude Desktop, Claude Code, Cursor and VS Code. Nothing is
+    started or contacted. Values of environment variables and headers are not shown;
+    arguments and URLs are printed in full.
+
+    Usage example: modelsentry mcp list .mcp.json ~/.cursor/mcp.json
+    """
+    loaded: list[McpConfig] = []
+    for path in configs:
+        try:
+            loaded.append(load_config(path))
+        except ModelSentryError as exc:
+            _fail(exc, _CONFIG_ERROR)
+    Console().print(servers_table(loaded))
+    problems = [f"{config.path}: {problem}" for config in loaded for problem in config.problems]
+    for problem in problems:
+        logger.error("%s", problem)
+    if problems:
+        raise typer.Exit(code=1)
 
 
 @rules_app.command("list")

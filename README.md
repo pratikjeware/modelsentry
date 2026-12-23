@@ -194,7 +194,7 @@ modelsentry/
 ├── README.md
 ├── pyproject.toml
 ├── modelsentry/
-│   ├── cli.py                     # scan, pin, verify, sweep, report
+│   ├── cli.py                     # scan, mcp, pin, verify, sweep, report
 │   ├── resolve.py                 # path / hf:// / npm: / pypi: / git / mcp-config
 │   ├── findings.py                # Finding, Severity, evidence model
 │   ├── rules.py                   # finding catalogue (M1)
@@ -368,7 +368,7 @@ rule Pickle_Dangerous_Import_OS_System
 ---
 
 ### M3 — MCP Static + Introspection (Weeks 5–6)
-- [ ] Config parsers for Claude Desktop, Claude Code `.mcp.json`, Cursor, VS Code formats → list of servers (command, args, env).
+- [x] Config parsers for Claude Desktop, Claude Code `.mcp.json`, Cursor, VS Code formats → list of servers (command, args, env). Implementation: `modelsentry/mcp/config_parse.py`, `modelsentry mcp list` (ADR 0008).
 - [ ] Package metadata fetch (npm registry JSON, PyPI JSON API), install-script detection, typosquat scoring, OSV lookup.
 - [ ] Semgrep rules for MCP server source (child_process exec with tool args, fs reads outside allowed roots, outbound fetch with env vars, eval).
 - [ ] Sandboxed launch + MCP SDK client introspection; capture tools/prompts/resources JSON.

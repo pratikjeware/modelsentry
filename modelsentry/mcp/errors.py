@@ -1,0 +1,7 @@
+"""Exceptions raised by the MCP analyzers."""
+
+from modelsentry.errors import ModelSentryError
+
+
+class McpConfigError(ModelSentryError):
+    """An MCP client configuration file cannot be read or is not one."""
