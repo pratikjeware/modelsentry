@@ -17,6 +17,7 @@ they will only be read from the environment.
 | `MODELSENTRY_MAX_MEMBERS` | int > 0 | `10000` | | Zip or tar members inspected per archive. |
 | `MODELSENTRY_MAX_STREAMS` | int > 0 | `64` | | Back-to-back pickle streams analysed per file (legacy PyTorch files hold several). |
 | `MODELSENTRY_MAX_DEPTH` | int > 0 | `4` | | Nesting depth of containers and embedded pickles. |
+| `MODELSENTRY_SIGNATURE_WINDOW_BYTES` | int > 0 | `33554432` (32 MiB) | | Leading bytes of each file, archive member or decompressed stream matched against the YARA rules. |
 | `MODELSENTRY_PICKLESCAN_COMMAND` | JSON list of strings | `["picklescan"]` | | Command prefix that runs picklescan in `crosscheck`. |
 | `MODELSENTRY_MODELSCAN_COMMAND` | JSON list of strings | `["modelscan"]` | | Command prefix that runs modelscan in `crosscheck`. |
 | `MODELSENTRY_FICKLING_COMMAND` | JSON list of strings | `["fickling"]` | | Command prefix that runs fickling in `crosscheck`. |
@@ -24,7 +25,9 @@ they will only be read from the environment.
 
 Reaching any `MAX_*` limit stops the analysis of that stream or archive and reports
 `MS-SCAN-001` at **high** severity, so a file can never pass a scan by being too big
-or too deeply nested.
+or too deeply nested. The signature window is different: YARA is a second opinion, the
+analyzers still read the whole stream, so data beyond the window is not a finding
+([ADR 0007](decisions/0007-yara-signatures.md)).
 
 Example `.env`:
 
@@ -68,12 +71,23 @@ How an import `module.name` is classified (ADR 0004):
 The file is read with `yaml.safe_load`, capped at 1 MiB and validated strictly
 (unknown keys, wrong types and bad severities are errors).
 
+The deny list is also used for callables named in Keras configurations
+(`MS-KER-002`).
+
 ## Fixed limits
 
-These bounds protect `corpus verify` against hostile input and are not configurable:
+These bounds protect against hostile input and are not configurable. The scanner
+reports reaching one of its own as a finding.
 
 | Limit | Value | Where |
 |---|---|---|
 | Maximum `labels.csv` size | 1 MiB | `modelsentry.corpus.build.MAX_LABELS_BYTES` |
 | Maximum artifact size | 16 MiB | `modelsentry.corpus.build.MAX_ARTIFACT_BYTES` |
 | Minimum artifacts per label (default) | 40 | `modelsentry.corpus.build.MIN_PER_LABEL` |
+| Pickle policy file | 1 MiB | `modelsentry.models.policy.MAX_POLICY_BYTES` |
+| Keras configuration | 64 MiB | `modelsentry.models.keras_scan.MAX_CONFIG_BYTES` |
+| HDF5 member compressed inside a `.keras` zip | 256 MiB | `modelsentry/models/scanner.py` |
+| Safetensors header | 100 MB (the reference implementation's limit) | `modelsentry.models.sniff.SAFETENSORS_MAX_HEADER` |
+| Chat template | 1 MiB | `modelsentry.models.jinja_scan.MAX_TEMPLATE_BYTES` |
+| ONNX message nesting | 100 | `modelsentry/models/onnx_scan.py` |
+| YARA matching time per stream | 30 s | `modelsentry/yara/engine.py` |

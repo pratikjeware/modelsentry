@@ -2,7 +2,7 @@
 
 The target architecture is described in the
 [project plan](https://github.com/pratikjeware/modelsentry#3-architecture). This page
-documents what exists today (M0 and M1) and how it fits that plan.
+documents what exists today (M0 to M2) and how it fits that plan.
 
 ## Components: corpus (M0)
 
@@ -89,7 +89,7 @@ checks that each resolved path stays inside the corpus root. It then compares si
 and hashes, looks for duplicates and unlabelled files, and enforces the per-label
 minimum, reporting every problem in one error.
 
-## Components: model scanner (M1)
+## Components: model scanner (M1, M2)
 
 ```mermaid
 flowchart LR
@@ -105,9 +105,15 @@ flowchart LR
         streams["streams.py<br/>bounded + zlib readers"]
         walker["pickle_scan.py<br/>symbolic opcode machine"]
         policy["policy.py + policies/pickle.yaml"]
+        keras["keras_scan.py"]
+        gguf["gguf_scan.py"]
+        jinja["jinja_scan.py<br/>template syntax tree"]
+        onnx["onnx_scan.py<br/>protobuf walker"]
+        st["safetensors_scan.py"]
         limits["limits.py"]
         external["external.py<br/>subprocess wrappers"]
     end
+    yara["yara/engine.py<br/>+ yara/rules/*.yar"]
     findings["findings.py<br/>Severity, Finding, ScanResult"]
     catalog["rules.py<br/>finding catalogue"]
     report["report/<br/>table, JSON, Markdown"]
@@ -122,6 +128,11 @@ flowchart LR
     scanner --> sniff
     scanner --> streams
     scanner --> walker
+    scanner --> keras --> policy
+    scanner --> gguf --> jinja
+    scanner --> onnx
+    scanner --> st
+    scanner --> yara
     walker --> policy
     walker --> streams
     scanner --> limits
@@ -135,11 +146,17 @@ flowchart LR
 | Module | Responsibility |
 |---|---|
 | `modelsentry/findings.py` | `Severity` (ordered by rank), `Location` (`path:member@offset`), `Finding`, `ScanResult`. |
-| `modelsentry/rules.py` | The finding catalogue (`MS-PKL-*`, `MS-FMT-*`, `MS-SCAN-*`) and the generator for `docs/reference/findings/`. |
+| `modelsentry/rules.py` | The finding catalogue (`MS-PKL-*`, `MS-KER-*`, `MS-TPL-*`, `MS-ONNX-*`, `MS-ST-*`, `MS-YAR-*`, `MS-FMT-*`, `MS-SCAN-*`) and the generator for `docs/reference/findings/`. |
 | `modelsentry/models/sniff.py` | Identifies a file from its first 512 bytes (zip, tar, pickle, NumPy, gzip, zlib, bz2, xz, LZ4, HDF5, GGUF, safetensors). |
 | `modelsentry/models/streams.py` | `BoundedReader` enforces the per-stream byte limit and turns corrupt-stream errors into one exception; `ZlibReader` decompresses zlib incrementally. |
 | `modelsentry/models/pickle_scan.py` | The detection core: walks `pickletools.genops` with a symbolic stack and memo, resolves `STACK_GLOBAL`, follows `getattr`/`__import__` chains, scans embedded pickles and joblib arrays, and turns imports into findings. |
 | `modelsentry/models/policy.py` | Loads and validates the YAML policy and classifies each import (deny wins; compat and attribute-traversal spellings). |
+| `modelsentry/models/keras_scan.py`, `keras_policy.py` | Walks Keras configurations (JSON) and HDF5 attributes and links; names come from `policies/keras.yaml`, dangerous callables from the pickle policy. |
+| `modelsentry/models/gguf_scan.py` | Decodes GGUF v2/v3 metadata as a stream and extracts every chat template. |
+| `modelsentry/models/jinja_scan.py`, `template_library.py` | Searches a template's syntax tree for injection, with constant folding; compares it with published templates by hash. Never renders. |
+| `modelsentry/models/onnx_scan.py` | Recognises and walks ONNX protobuf messages, skipping tensor data. |
+| `modelsentry/models/safetensors_scan.py` | Checks safetensors headers against the reference implementation's rules. |
+| `modelsentry/yara/engine.py` | Compiles the built-in YARA rules and matches them against the start of each stream (ADR 0007). |
 | `modelsentry/models/scanner.py` | `Scanner.scan_file`: opens zip/tar/compressed containers, dispatches each stream, applies limits, never follows symlinks. |
 | `modelsentry/models/external.py` | Runs picklescan/modelscan/fickling as subprocesses and compares their verdicts (ADR 0005). |
 | `modelsentry/evaluate.py` | Verifies a corpus and scores the scanner against `labels.csv`. |
@@ -180,7 +197,16 @@ How each format is handled:
 | PyTorch legacy | Tar magic, or concatenated pickles | Every tar member that starts with a pickle header; concatenated streams. |
 | joblib | Plain pickle, or zlib / gzip / bz2 / xz / LZ4 magic | Decompressed stream; raw NumPy array data after each `NumpyArrayWrapper` is skipped by size, object arrays are scanned as nested pickles. LZ4 is reported as unsupported. |
 | NumPy `.npy` / `.npz` | `\x93NUMPY` / zip | The header is parsed with `ast.literal_eval`; object (`|O`) arrays are scanned as pickles. |
-| Keras, GGUF, safetensors, HDF5 | Their magic bytes | Not yet: `MS-FMT-001` (info) until M2. |
+| Keras 3 `.keras` | Zip with a Keras `config.json` | The configuration, and `*.h5` weight members for links to other files. |
+| Keras `.h5`, HDF5 | HDF5 magic at offset 0 or behind a user block | `model_config` and `training_config` attributes, external links, external storage, virtual datasets. |
+| GGUF | `GGUF` magic | Metadata; every `tokenizer.chat_template*` string as a Jinja syntax tree. |
+| ONNX | Structure (no magic number) | Nodes, functions and tensors at any depth: operator domains and external data paths. |
+| safetensors | Header length followed by `{` | The complete header; tensor data is never read. |
+| Anything else | | `MS-FMT-001` (info). |
+
+A file of unknown type is tried as every format without a magic number at offset 0, and
+all matches are analysed. YARA rules run on every file that is not a container and on
+the pickles, arrays and configurations inside containers.
 
 ## Trust boundaries
 
@@ -195,7 +221,7 @@ flowchart TB
         labels["labels.csv"]
     end
     subgraph untrusted["Untrusted input"]
-        models["third-party model files (M1)"]
+        models["third-party model files (M1, M2)"]
         mcp["MCP servers / configs (M3+)"]
     end
     tools[["external scanners (subprocesses)"]]
@@ -214,7 +240,7 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
 
 - **M1** (done) added `modelsentry/models/` and the `scan`, `evaluate`, `crosscheck`
   and `rules` commands; see [the milestone report](milestones/M1.md).
-- **M2** adds Keras/GGUF/ONNX/safetensors analyzers and YARA; the corpus already has
-  samples for every one of these formats except ONNX.
+- **M2** (done) added the Keras, GGUF, ONNX and safetensors analyzers and YARA; see
+  [the milestone report](milestones/M2.md).
 - **M3/M4** add MCP analyzers and the sandbox; their test servers will live in
   `corpus/mcp_servers/` per the plan.

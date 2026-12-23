@@ -12,8 +12,24 @@ All notable changes to this project are documented here. The format follows
   sample (`BEN-PKL-019`, `BEN-PKL-020`) no longer pickles a set of strings, whose order
   follows the per-process string hash. A test guards against string sets in benign data.
 
+### Changed
+
+- `modelsentry evaluate` scores every corpus format (79 malicious, 56 benign samples).
+- Files of unknown type are tried as every format without a magic number at offset 0
+  (ONNX, HDF5 behind a user block, prefixed zip, protocol 0/1 pickle), and all matches are
+  analysed.
+
 ### Added
 
+- M2: Keras analyzer for `.keras` and `.h5`: Lambda bytecode, pickled torch modules,
+  dangerous callables, custom objects, references to other files (`MS-KER-001`..`004`).
+- M2: GGUF metadata parser and chat template analyzer that works on the Jinja syntax tree
+  and never renders (`MS-TPL-001`..`004`), with hashes of 88 published templates.
+- M2: ONNX analyzer for external data paths and custom operator domains
+  (`MS-ONNX-001`..`002`) and safetensors header validation (`MS-ST-001`..`002`), ADR 0006.
+- M2: YARA engine with six built-in rules (`MS-YAR-001`, ADR 0007) and
+  `MODELSENTRY_SIGNATURE_WINDOW_BYTES`. New runtime dependencies: `jinja2`, `yara-python`.
+- M2: ONNX corpus samples and more Keras techniques (8 malicious, 5 benign).
 - M1: `modelsentry scan` finds code execution in raw pickles (protocols 0-5,
   concatenated streams), PyTorch zip and legacy checkpoints, joblib files (plain,
   zlib, gzip, bz2, xz) and NumPy `.npy`/`.npz` without loading them: a symbolic
