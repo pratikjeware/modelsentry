@@ -83,6 +83,8 @@ nav:
           - "MCP-DESC-004": reference/findings/MCP-DESC-004.md
           - "MCP-DESC-005": reference/findings/MCP-DESC-005.md
           - "MCP-DESC-006": reference/findings/MCP-DESC-006.md
+          - "MCP-PKG-001": reference/findings/MCP-PKG-001.md
+          - "MCP-PKG-002": reference/findings/MCP-PKG-002.md
           - "MS-FMT-001": reference/findings/MS-FMT-001.md
           - "MS-FMT-002": reference/findings/MS-FMT-002.md
           - "MS-FMT-003": reference/findings/MS-FMT-003.md
@@ -100,6 +102,7 @@ nav:
       - "0007 YARA as a second opinion": decisions/0007-yara-signatures.md
       - "0008 Reading MCP configurations": decisions/0008-mcp-configuration-reading.md
       - "0009 Rules for poisoned definitions": decisions/0009-mcp-description-rules.md
+      - "0010 Offline package checks": decisions/0010-mcp-package-checks.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md

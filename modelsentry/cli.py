@@ -6,9 +6,9 @@ result. Exit codes:
 * ``corpus`` commands: 0 success, 1 expected failure (message logged), 2 usage error;
 * ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
   an MCP configuration;
-* ``scan``, ``mcp check``, ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or
-  above ``--fail-on`` / gate failed, 2 usage or configuration error (for example an
-  invalid policy file).
+* ``scan``, ``mcp audit``, ``mcp check``, ``evaluate`` and ``crosscheck``: 0 clean / gate
+  passed, 1 findings at or above ``--fail-on`` / gate failed, 2 usage or
+  configuration error (for example an invalid policy file).
 """
 
 import logging
@@ -36,6 +36,7 @@ from modelsentry.findings import ScanResult, Severity
 from modelsentry.log import configure_logging
 from modelsentry.mcp.config_parse import McpConfig, load_config
 from modelsentry.mcp.definitions import load_capture
+from modelsentry.mcp.package_rules import audit_config
 from modelsentry.mcp.shadowing import analyse_servers
 from modelsentry.models.external import crosscheck, default_tools
 from modelsentry.models.policy import default_policy, load_policy
@@ -81,6 +82,9 @@ class OutputFormat(StrEnum):
     JSON = "json"
 
 
+_Configs = Annotated[
+    list[Path], typer.Argument(exists=True, dir_okay=False, help="Client configuration files.")
+]
 _Format = Annotated[OutputFormat, typer.Option("--format", help="Report format.")]
 _Output = Annotated[Path | None, typer.Option(help="Write the report to this file.")]
 _FailOn = Annotated[
@@ -308,11 +312,7 @@ def _crosscheck_inputs(
 
 
 @mcp_app.command("list")
-def mcp_list(
-    configs: Annotated[
-        list[Path], typer.Argument(exists=True, dir_okay=False, help="Client configuration files.")
-    ],
-) -> None:
+def mcp_list(configs: _Configs) -> None:
     """List the servers that MCP client configurations start or connect to.
 
     Reads the formats of Claude Desktop, Claude Code, Cursor and VS Code. Nothing is
@@ -321,17 +321,34 @@ def mcp_list(
 
     Usage example: modelsentry mcp list .mcp.json ~/.cursor/mcp.json
     """
-    loaded: list[McpConfig] = []
-    for path in configs:
-        try:
-            loaded.append(load_config(path))
-        except ModelSentryError as exc:
-            _fail(exc, _CONFIG_ERROR)
+    loaded = _load_configs(configs)
     Console().print(servers_table(loaded))
-    problems = [f"{config.path}: {problem}" for config in loaded for problem in config.problems]
-    for problem in problems:
-        logger.error("%s", problem)
-    if problems:
+    if _log_problems(loaded):
+        raise typer.Exit(code=1)
+
+
+@mcp_app.command("audit")
+def mcp_audit(
+    configs: _Configs,
+    output_format: _Format = OutputFormat.TABLE,
+    output: _Output = None,
+    fail_on: _FailOn = Severity.HIGH,
+) -> None:
+    """Check the packages that MCP client configurations run.
+
+    Reports packages without a fixed version and names that look like a well-known MCP
+    package. Nothing is started, downloaded or contacted.
+
+    Usage example: modelsentry mcp audit .mcp.json --fail-on medium
+    """
+    loaded = _load_configs(configs)
+    results = [
+        ScanResult(config.path, "mcp-config", tuple(audit_config(config))) for config in loaded
+    ]
+    # Entries that were not understood were not checked either, so the audit cannot pass.
+    incomplete = _log_problems(loaded)
+    _report(results, output_format, output, fail_on)
+    if incomplete:
         raise typer.Exit(code=1)
 
 
@@ -403,6 +420,21 @@ def _settings(ctx: typer.Context) -> Settings:
 def _fail(exc: ModelSentryError, code: int = 1) -> NoReturn:
     logger.error("%s", exc)
     raise typer.Exit(code=code) from exc
+
+
+def _load_configs(paths: list[Path]) -> list[McpConfig]:
+    try:
+        return [load_config(path) for path in paths]
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+
+
+def _log_problems(configs: list[McpConfig]) -> bool:
+    """Log every entry that could not be understood; return whether there were any."""
+    problems = [f"{config.path}: {problem}" for config in configs for problem in config.problems]
+    for problem in problems:
+        logger.error("%s", problem)
+    return bool(problems)
 
 
 def _report(

@@ -140,7 +140,7 @@ modelsentry/            package
   models/               model scanner: sniffing, streams, pickle walker, policy (M1);
                         Keras, GGUF, Jinja, ONNX, safetensors analyzers (M2)
     policies/           pickle allow/deny lists, Keras names, known chat templates
-  mcp/                  MCP configuration parser and tool definition rules (M3)
+  mcp/                  MCP configurations, packages and tool definitions (M3)
   yara/                 YARA engine and built-in rules (M2)
   report/               table, JSON and Markdown reports (M1)
 rules/semgrep/          project Semgrep rules + rule tests
