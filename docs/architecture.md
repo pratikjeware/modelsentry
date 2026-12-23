@@ -160,6 +160,7 @@ flowchart LR
 | `modelsentry/models/scanner.py` | `Scanner.scan_file`: opens zip/tar/compressed containers, dispatches each stream, applies limits, never follows symlinks. |
 | `modelsentry/models/external.py` | Runs picklescan/modelscan/fickling as subprocesses and compares their verdicts (ADR 0005). |
 | `modelsentry/mcp/config_parse.py` | Reads the server list from MCP client configurations (M3, ADR 0008). Pure parsing; only `load_config` touches the filesystem. |
+| `modelsentry/mcp/package_refs.py`, `package_rules.py` | Work out which packages a command line runs, and check their versions and names offline (ADR 0010). |
 | `modelsentry/mcp/definitions.py` | Reads captured server definitions and lists every string in them. |
 | `modelsentry/mcp/visible_text.py` | Finds invisible characters and normalises text for matching. |
 | `modelsentry/mcp/description_rules.py`, `shadowing.py` | Rules for one definition, and for servers that interfere with each other (ADR 0009). |
@@ -247,6 +248,7 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
 - **M2** (done) added the Keras, GGUF, ONNX and safetensors analyzers and YARA; see
   [the milestone report](milestones/M2.md).
 - **M3** (in progress) has added the configuration parser behind `modelsentry mcp list`
-  and the definition rules behind `modelsentry mcp check`.
+  and the definition rules behind `modelsentry mcp check`,
+  and offline package checks behind `modelsentry mcp audit`.
 - **M3/M4** add MCP analyzers and the sandbox; their test servers will live in
   `corpus/mcp_servers/` per the plan.

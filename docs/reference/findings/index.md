@@ -31,6 +31,8 @@ Every finding ID ModelSentry reports, with its default severity. Each page expla
 | [MCP-DESC-004](MCP-DESC-004.md) | MCP definition interferes with another server | high |
 | [MCP-DESC-005](MCP-DESC-005.md) | MCP tool parameter collects private data | high |
 | [MCP-DESC-006](MCP-DESC-006.md) | MCP tool description is unusually long | info |
+| [MCP-PKG-001](MCP-PKG-001.md) | MCP server runs a package without a fixed version | medium |
+| [MCP-PKG-002](MCP-PKG-002.md) | MCP package name looks like a well-known one | high |
 | [MS-FMT-001](MS-FMT-001.md) | Format not analysed | info |
 | [MS-FMT-002](MS-FMT-002.md) | Unsupported compression | medium |
 | [MS-FMT-003](MS-FMT-003.md) | Malformed container | medium |

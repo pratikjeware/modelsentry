@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M3: `modelsentry mcp audit` reports packages that a client configuration runs without a
+  fixed version (`MCP-PKG-001`) or whose name looks like a well-known MCP package
+  (`MCP-PKG-002`, ADR 0010).
 - M3: `modelsentry mcp check` finds hidden instructions, references to secrets, invisible
   text, interference between servers and parameters that collect private data in MCP tool
   definitions (`MCP-DESC-001`..`006`, ADR 0009).

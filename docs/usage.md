@@ -2,7 +2,7 @@
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
 
-| Exit code | `scan`, `mcp check`, `evaluate`, `crosscheck` | `corpus` commands | `mcp list` |
+| Exit code | `scan`, `mcp audit`, `mcp check`, `evaluate`, `crosscheck` | `corpus` commands | `mcp list` |
 |---|---|---|---|
 | `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success | Success |
 | `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees | Expected failure (message logged) | A server entry could not be understood |
@@ -129,6 +129,37 @@ $ uv run modelsentry mcp list .mcp.json
 
 An entry that cannot be understood is logged as an error (exit code 1) and does not hide the
 others.
+
+## `modelsentry mcp audit`
+
+Checks the packages that MCP client configurations run through `npx`, `uvx`, `pipx run` and
+similar runners, also inside `cmd /c` and `sh -c`. Nothing is started or downloaded.
+
+| Rule | Reports |
+|---|---|
+| `MCP-PKG-001` (medium) | No exact version, or a repository without a full commit hash |
+| `MCP-PKG-002` (high) | A name that looks like that of a well-known MCP package |
+
+| Option | Default | Effect |
+|---|---|---|
+| `CONFIGS...` | required | Configuration files, as for `mcp list`. |
+| `--format`, `--output`, `--fail-on` | as for `scan` | |
+
+```console
+$ uv run modelsentry mcp audit .mcp.json
+                                          ModelSentry scan
+┏━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity ┃ Rule        ┃ Location                       ┃ Message                                ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ medium   │ MCP-PKG-001 │ .mcp.json:mcpServers > browser │ runs npm package chrome-devtool-mcp    │
+│          │             │                                │ without a fixed version                │
+│ high     │ MCP-PKG-002 │ .mcp.json:mcpServers > browser │ npm package chrome-devtool-mcp looks   │
+│          │             │                                │ like chrome-devtools-mcp               │
+└──────────┴─────────────┴────────────────────────────────┴────────────────────────────────────────┘
+```
+
+Exit code 1 also if an entry of the configuration could not be understood. Container images
+and local scripts are not checked.
 
 ## `modelsentry mcp check`
 
