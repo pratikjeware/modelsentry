@@ -221,7 +221,8 @@ modelsentry/
 │   │   ├── package_refs.py        # packages behind npx, uvx, ... command lines
 │   │   ├── package_rules.py       # unpinned versions, typosquat distance
 │   │   ├── policies/              # well-known package names
-│   │   ├── package_meta.py        # npm/PyPI metadata
+│   │   ├── registry.py            # npm, PyPI and OSV client
+│   │   ├── package_meta.py        # npm/PyPI metadata, install scripts, OSV
 │   │   ├── static_source.py       # semgrep + bandit
 │   │   ├── sandbox.py             # docker run with hardening
 │   │   ├── introspect.py          # MCP client: tools/prompts/resources
@@ -374,7 +375,7 @@ rule Pickle_Dangerous_Import_OS_System
 
 ### M3 — MCP Static + Introspection (Weeks 5–6)
 - [x] Config parsers for Claude Desktop, Claude Code `.mcp.json`, Cursor, VS Code formats → list of servers (command, args, env). Implementation: `modelsentry/mcp/config_parse.py`, `modelsentry mcp list` (ADR 0008).
-- [ ] Package metadata fetch (npm registry JSON, PyPI JSON API), install-script detection, typosquat scoring, OSV lookup.
+- [x] Package metadata fetch (npm registry JSON, PyPI JSON API), install-script detection, typosquat scoring, OSV lookup. Implementation: `modelsentry/mcp/`, `modelsentry mcp audit` (ADR 0010, ADR 0011).
 - [ ] Semgrep rules for MCP server source (child_process exec with tool args, fs reads outside allowed roots, outbound fetch with env vars, eval).
 - [ ] Sandboxed launch + MCP SDK client introspection; capture tools/prompts/resources JSON.
 - [x] Description rules MCP-DESC-001…006 + shadowing analysis across servers in the same config. Implementation: `modelsentry/mcp/`, `modelsentry mcp check` (ADR 0009).

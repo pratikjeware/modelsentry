@@ -133,16 +133,24 @@ others.
 ## `modelsentry mcp audit`
 
 Checks the packages that MCP client configurations run through `npx`, `uvx`, `pipx run` and
-similar runners, also inside `cmd /c` and `sh -c`. Nothing is started or downloaded.
+similar runners, also inside `cmd /c` and `sh -c`. No package is started or downloaded.
 
 | Rule | Reports |
 |---|---|
 | `MCP-PKG-001` (medium) | No exact version, or a repository without a full commit hash |
 | `MCP-PKG-002` (high) | A name that looks like that of a well-known MCP package |
+| `MCP-PKG-003` (medium, high) | Installing the package runs code; `--online` only |
+| `MCP-PKG-004` (by advisory) | Known vulnerability or malware; `--online` only |
+| `MCP-PKG-005` (high, medium) | The package or version does not exist; `--online` only |
+| `MCP-PKG-006` (low) | First published less than 30 days ago; `--online` only |
+
+Without a fixed version, `--online` checks the latest one. **It sends the names and versions
+of the configured packages to npm, PyPI and OSV**, including names of private packages.
 
 | Option | Default | Effect |
 |---|---|---|
 | `CONFIGS...` | required | Configuration files, as for `mcp list`. |
+| `--online` | off | Look the packages up in npm, PyPI and OSV. |
 | `--format`, `--output`, `--fail-on` | as for `scan` | |
 
 ```console
@@ -158,7 +166,8 @@ $ uv run modelsentry mcp audit .mcp.json
 └──────────┴─────────────┴────────────────────────────────┴────────────────────────────────────────┘
 ```
 
-Exit code 1 also if an entry of the configuration could not be understood. Container images
+Exit code 1 also if an entry of the configuration could not be understood or a lookup
+failed. Container images
 and local scripts are not checked.
 
 ## `modelsentry mcp check`

@@ -92,4 +92,6 @@ reports reaching one of its own as a finding.
 | ONNX message nesting | 100 | `modelsentry/models/onnx_scan.py` |
 | MCP client configuration | 16 MiB (a larger file is an error, exit 2) | `modelsentry.mcp.config_parse.MAX_CONFIG_BYTES` |
 | Captured MCP definitions | 16 MiB (a larger file is an error, exit 2) | `modelsentry.mcp.definitions.MAX_CAPTURE_BYTES` |
+| Answer of a package registry | 64 MiB (a larger one is an error, exit 1) | `modelsentry.mcp.registry.MAX_RESPONSE_BYTES` |
+| Wait for each step of a registry request | 20 s (then an error, exit 1) | `modelsentry.mcp.registry.TIMEOUT_SECONDS` |
 | YARA matching time per stream | 30 s | `modelsentry/yara/engine.py` |
