@@ -64,6 +64,19 @@ nav:
           - "MS-PKL-004": reference/findings/MS-PKL-004.md
           - "MS-PKL-005": reference/findings/MS-PKL-005.md
           - "MS-PKL-006": reference/findings/MS-PKL-006.md
+          - "MS-KER-001": reference/findings/MS-KER-001.md
+          - "MS-KER-002": reference/findings/MS-KER-002.md
+          - "MS-KER-003": reference/findings/MS-KER-003.md
+          - "MS-KER-004": reference/findings/MS-KER-004.md
+          - "MS-TPL-001": reference/findings/MS-TPL-001.md
+          - "MS-TPL-002": reference/findings/MS-TPL-002.md
+          - "MS-TPL-003": reference/findings/MS-TPL-003.md
+          - "MS-TPL-004": reference/findings/MS-TPL-004.md
+          - "MS-ONNX-001": reference/findings/MS-ONNX-001.md
+          - "MS-ONNX-002": reference/findings/MS-ONNX-002.md
+          - "MS-ST-001": reference/findings/MS-ST-001.md
+          - "MS-ST-002": reference/findings/MS-ST-002.md
+          - "MS-YAR-001": reference/findings/MS-YAR-001.md
           - "MS-FMT-001": reference/findings/MS-FMT-001.md
           - "MS-FMT-002": reference/findings/MS-FMT-002.md
           - "MS-FMT-003": reference/findings/MS-FMT-003.md
@@ -77,6 +90,9 @@ nav:
       - "0003 Synthetic benign corpus for M0": decisions/0003-synthetic-benign-corpus.md
       - "0004 Static pickle analyzer": decisions/0004-static-pickle-analyzer.md
       - "0005 External scanner cross-check": decisions/0005-external-crosscheck.md
+      - "0006 Static analyzers for other formats": decisions/0006-static-format-analyzers.md
+      - "0007 YARA as a second opinion": decisions/0007-yara-signatures.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md
+      - "M2: Other formats and YARA": milestones/M2.md

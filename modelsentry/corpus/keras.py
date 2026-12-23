@@ -8,6 +8,11 @@ tf-keras 2.22.0 (``saving/legacy/hdf5_format.py`` stores the model JSON in the r
 ``model_config`` attribute; a legacy Lambda keeps ``function`` as
 ``[code, defaults, closure]`` with ``function_type: "lambda"``).
 
+Besides Lambda bytecode, the malicious samples cover a configuration that names
+``os.system`` (CVE-2025-1550), one that calls ``keras.utils.get_file`` (CVE-2025-8747) and
+HDF5 files that point at another file (CVE-2026-1669). All of them only touch the canary
+file or the localhost discard port, and none is ever loaded.
+
 The malicious Lambda's bytecode is compiled from a fixed source string and is only
 *serialised* with :func:`marshal.dumps`; it is never executed. Marshal output is
 specific to the Python minor version, so these samples are reproducible per
@@ -23,7 +28,7 @@ import types
 import h5py
 
 from modelsentry.corpus.containers import deterministic_zip
-from modelsentry.corpus.payloads import CANARY_TEXT
+from modelsentry.corpus.payloads import CANARY_FILE, CANARY_SHELL, CANARY_TEXT, CANARY_URL
 
 _LAMBDA_SOURCE = f"lambda x: (print('{CANARY_TEXT}'), x)[1]"
 _KERAS3_VERSION = "3.16.0"
@@ -71,10 +76,57 @@ def keras3_model(units: tuple[int, ...], *, with_lambda: bool) -> bytes:
     Returns:
         The zip archive bytes.
     """
+    return _keras3_archive(_keras3_layers(units, with_lambda=with_lambda))
+
+
+def _function_layer(module: str, name: str, arguments: dict[str, object]) -> dict[str, object]:
+    """A Lambda layer that calls ``module.name`` by reference instead of bytecode."""
+    function = {
+        "module": module,
+        "class_name": "function",
+        "config": name,
+        "registered_name": name,
+    }
+    return _keras3_layer("Lambda", {"name": "lambda", "function": function, "arguments": arguments})
+
+
+def keras3_os_system() -> bytes:
+    """Build a ``.keras`` model whose Lambda layer names ``os.system``."""
+    layer = _function_layer("os", "system", {"command": CANARY_SHELL})
+    return _keras3_archive([*_keras3_layers((8,), with_lambda=False), layer])
+
+
+def keras3_get_file() -> bytes:
+    """Build a ``.keras`` model whose Lambda layer names ``keras.utils.get_file``."""
+    layer = _function_layer("keras.utils", "get_file", {"origin": CANARY_URL})
+    return _keras3_archive([*_keras3_layers((8,), with_lambda=False), layer])
+
+
+def keras3_custom_layer() -> bytes:
+    """Build a harmless ``.keras`` model that needs a user-registered layer."""
+    layer: dict[str, object] = {
+        "module": None,
+        "class_name": "ScaleLayer",
+        "config": {"name": "scale", "factor": 2.0},
+        "registered_name": "modelsentry>ScaleLayer",
+    }
+    return _keras3_archive([*_keras3_layers((8,), with_lambda=False), layer])
+
+
+def keras3_external_weights() -> bytes:
+    """Build a ``.keras`` model whose weights live in external storage outside it."""
+    buffer = io.BytesIO()
+    with h5py.File(buffer, "w") as handle:
+        storage = [(f"../{CANARY_FILE}", 0, _INPUT_WIDTH)]
+        handle.create_dataset("layers/dense/vars/0", (_INPUT_WIDTH,), "u1", external=storage)
+    return _keras3_archive(_keras3_layers((8,), with_lambda=False), buffer.getvalue())
+
+
+def _keras3_archive(layers: list[dict[str, object]], weights: bytes | None = None) -> bytes:
     config = {
         "module": "keras",
         "class_name": "Sequential",
-        "config": {"name": "sequential", "layers": _keras3_layers(units, with_lambda=with_lambda)},
+        "config": {"name": "sequential", "layers": layers},
         "registered_name": None,
         "build_config": {"input_shape": [None, _INPUT_WIDTH]},
     }
@@ -83,7 +135,7 @@ def keras3_model(units: tuple[int, ...], *, with_lambda: bool) -> bytes:
         [
             ("metadata.json", json.dumps(metadata).encode()),
             ("config.json", json.dumps(config).encode()),
-            ("model.weights.h5", _hdf5_bytes({}, groups=("layers",))),
+            ("model.weights.h5", weights or _hdf5_bytes({}, groups=("layers",))),
         ]
     )
 
@@ -129,6 +181,15 @@ def legacy_h5_model(units: tuple[int, ...], *, with_lambda: bool) -> bytes:
         "model_config": json.dumps(model_config),
     }
     return _hdf5_bytes(attrs, groups=("model_weights",))
+
+
+def legacy_h5_external_link() -> bytes:
+    """Build an HDF5 weights file with a link into another file."""
+    buffer = io.BytesIO()
+    with h5py.File(buffer, "w") as handle:
+        weights = handle.create_group("model_weights")
+        weights["dense"] = h5py.ExternalLink(f"../{CANARY_FILE}", "/dense")
+    return buffer.getvalue()
 
 
 def _hdf5_bytes(attrs: dict[str, str], groups: tuple[str, ...]) -> bytes:

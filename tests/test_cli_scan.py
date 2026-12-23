@@ -122,7 +122,7 @@ def test_limits_from_environment(models: Path, monkeypatch: pytest.MonkeyPatch) 
 def test_evaluate_passes_on_corpus(built_corpus: Path) -> None:
     result = runner.invoke(app, ["evaluate", "--dir", str(built_corpus)])
     assert result.exit_code == 0, result.output
-    assert "56/56" in result.output
+    assert "79/79" in result.output
     assert "PASS" in result.output
 
 
@@ -132,7 +132,7 @@ def test_evaluate_fails_with_weakened_policy(built_corpus: Path, tmp_path: Path)
     result = runner.invoke(app, ["--policy", str(policy), "evaluate", "--dir", str(built_corpus)])
     assert result.exit_code == 1
     assert "FAIL" in result.output
-    assert "missed MAL-PKL-001" in result.output
+    assert "missed MAL-PKL-041" in result.output  # webbrowser.open: no YARA rule covers it
 
 
 def test_evaluate_reports_false_positives(built_corpus: Path, tmp_path: Path) -> None:

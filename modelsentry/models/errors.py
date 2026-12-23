@@ -16,6 +16,10 @@ class PolicyError(AnalyzerError):
     """A pickle policy file is missing, unreadable or does not follow the schema."""
 
 
+class SignatureError(AnalyzerError):
+    """A YARA rule does not compile or lacks the required metadata."""
+
+
 class LimitExceededError(AnalyzerError):
     """A resource limit was reached while reading a stream (becomes MS-SCAN-001)."""
 

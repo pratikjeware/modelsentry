@@ -23,6 +23,7 @@ class ArtifactFormat(StrEnum):
     KERAS_H5 = "keras-h5"
     GGUF = "gguf"
     SAFETENSORS = "safetensors"
+    ONNX = "onnx"
 
 
 class Severity(StrEnum):
@@ -47,6 +48,7 @@ _EXTENSIONS = {
     ArtifactFormat.KERAS_H5: ".h5",
     ArtifactFormat.GGUF: ".gguf",
     ArtifactFormat.SAFETENSORS: ".safetensors",
+    ArtifactFormat.ONNX: ".onnx",
 }
 
 

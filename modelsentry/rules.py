@@ -35,6 +35,30 @@ _TORCH_SER = (
     "PyTorch serialization semantics",
     "https://docs.pytorch.org/docs/stable/notes/serialization.html",
 )
+_CWE_22 = ("CWE-22: Path Traversal", "https://cwe.mitre.org/data/definitions/22.html")
+_CWE_73 = (
+    "CWE-73: External Control of File Name or Path",
+    "https://cwe.mitre.org/data/definitions/73.html",
+)
+_CWE_1336 = (
+    "CWE-1336: Improper Neutralization of Special Elements Used in a Template Engine",
+    "https://cwe.mitre.org/data/definitions/1336.html",
+)
+_KERAS_SAVING = ("Keras: custom objects", "https://keras.io/guides/serialization_and_saving/")
+_JINJA_SANDBOX = ("Jinja sandbox", "https://jinja.palletsprojects.com/en/stable/sandbox/")
+_CHAT_TEMPLATES = (
+    "Transformers: chat templates",
+    "https://huggingface.co/docs/transformers/main/en/chat_templating",
+)
+_CVE_2024_34359 = ("CVE-2024-34359", "https://nvd.nist.gov/vuln/detail/CVE-2024-34359")
+_SAFETENSORS_FORMAT = (
+    "safetensors format",
+    "https://github.com/huggingface/safetensors#format",
+)
+_ONNX_EXTERNAL_DATA = (
+    "ONNX external data",
+    "https://github.com/onnx/onnx/blob/main/docs/ExternalData.md",
+)
 _DONT_LOAD = (
     "Do not load the file with pickle, torch.load(weights_only=False), joblib.load or "
     "numpy.load(allow_pickle=True). Obtain the model from a trusted source, or ask the "
@@ -172,6 +196,242 @@ PKL_MALFORMED = Rule(
     "inside the pickle stream are also reported (see the M1 known gaps).",
     (_PICKLETOOLS,),
 )
+KER_BYTECODE = Rule(
+    "MS-KER-001",
+    "Keras model carries serialized code",
+    Severity.HIGH,
+    "The model configuration contains Python bytecode (a `Lambda` layer) or a pickled "
+    "torch module (`TorchModuleWrapper`).",
+    "`Lambda` layers built from a Python lambda are saved as base64 `marshal` bytecode, "
+    "which the loader turns back into a function and calls. Keras 3 refuses this in safe "
+    "mode, the default, but `safe_mode=False`, legacy tf-keras loaders and the `.h5` format "
+    "in Keras before 3.11.3 (CVE-2025-9905) run it. `TorchModuleWrapper` stores a pickle "
+    "that Keras 3.11.0 to 3.11.2 loaded even in safe mode (CVE-2025-49655). ModelSentry "
+    "parses the configuration as JSON and never decodes the bytecode.",
+    "high MS-KER-001 model.keras:config.json Lambda 'lambda' carries Python bytecode",
+    "Do not load the model with `safe_mode=False` or a legacy loader. Ask the publisher to "
+    "replace the lambda with a built-in or registered layer.",
+    "Legitimate models use `Lambda` layers for small tensor operations; bytecode cannot be "
+    "reviewed from the file, so they are reported too.",
+    (
+        ("Keras Lambda layer", "https://keras.io/api/layers/core_layers/lambda/"),
+        ("CVE-2025-9905", "https://nvd.nist.gov/vuln/detail/CVE-2025-9905"),
+        ("CVE-2025-49655", "https://nvd.nist.gov/vuln/detail/CVE-2025-49655"),
+        _CWE_502,
+        _ATLAS,
+    ),
+)
+KER_DANGEROUS_CALLABLE = Rule(
+    "MS-KER-002",
+    "Keras model references a dangerous callable",
+    Severity.CRITICAL,
+    "The model configuration names a function such as `os.system` or "
+    "`keras.utils.get_file` as part of the model.",
+    "Keras rebuilds objects from a module and a name in the configuration. Early "
+    "Keras 3 imported any module and called the result even in safe mode (CVE-2025-1550), and "
+    "Keras' own helpers could then be used to download files (CVE-2025-8747). References "
+    "are checked against the deny list of the pickle policy (reported at that entry's "
+    "severity), against the functions Keras itself refuses as non-modeling, and against "
+    "TensorFlow file APIs reachable through `TFOpLambda` (both high).",
+    "critical MS-KER-002 model.keras:config.json configuration references os.system",
+    "Do not load the model. No Keras version needs such a reference.",
+    "None known. A custom function that shares its module with a deny-listed one can be "
+    "handled with a custom policy.",
+    (
+        ("CVE-2025-1550", "https://nvd.nist.gov/vuln/detail/CVE-2025-1550"),
+        ("CVE-2025-8747", "https://nvd.nist.gov/vuln/detail/CVE-2025-8747"),
+        _CWE_502,
+        _ATLAS,
+    ),
+)
+KER_CUSTOM_OBJECT = Rule(
+    "MS-KER-003",
+    "Keras model needs a custom object",
+    Severity.MEDIUM,
+    "The model uses a class or function that does not ship with Keras.",
+    "Such a model only loads after the user registers the class or passes "
+    "`custom_objects`, usually by running code the publisher supplies next to the model. "
+    "That code needs the same scrutiny as the model. Keras 3 configurations name the "
+    "module of each object; legacy ones carry only a class name, which is compared with "
+    "the public API of Keras 3 and tf-keras (`modelsentry/models/policies/keras.yaml`).",
+    "medium MS-KER-003 model.h5:model_config model needs the custom class CapsuleLayer",
+    "Review the code that defines the object before you import it.",
+    "Expected for research models and for layers from add-on libraries. New built-in "
+    "Keras classes are reported until the list is updated.",
+    (_KERAS_SAVING,),
+)
+KER_EXTERNAL_FILE = Rule(
+    "MS-KER-004",
+    "Keras or HDF5 file reads another file",
+    Severity.HIGH,
+    "The file refers to a second file or URL that is read when the model is loaded.",
+    "HDF5 supports external links, external storage and virtual datasets. A weights file "
+    "can use them to pull any readable file into a tensor, from where it leaks "
+    "(CVE-2026-1669). Lookup layers accept a path or URL as `vocabulary` "
+    "(CVE-2025-12058), and `TFSMLayer` loads a whole SavedModel from a path. Keras stores "
+    "all of these inside the model when it saves, so an outside reference is unusual. "
+    "Only link and storage properties are read; the target is never opened.",
+    "high MS-KER-004 model.weights.h5 HDF5 object /w stores data in the external file "
+    "'/etc/passwd'",
+    "Do not load the model where sensitive files are readable. Ask the publisher for a "
+    "self-contained file.",
+    "Scientific HDF5 collections use external links and virtual datasets on purpose; "
+    "model weights do not.",
+    (
+        ("CVE-2026-1669", "https://nvd.nist.gov/vuln/detail/CVE-2026-1669"),
+        ("CVE-2025-12058", "https://nvd.nist.gov/vuln/detail/CVE-2025-12058"),
+        _CWE_73,
+    ),
+)
+TPL_INTERNALS = Rule(
+    "MS-TPL-001",
+    "Chat template reaches Python internals",
+    Severity.HIGH,
+    "The Jinja chat template accesses names such as `__globals__`, or computes an "
+    "attribute name at render time.",
+    "From any object, a chain like `cycler.__init__.__globals__.os.popen(...)` reaches the "
+    "operating system. Loaders that render the template without Jinja's sandbox, such as "
+    "llama-cpp-python before 0.2.72 (CVE-2024-34359), then run the attacker's command. "
+    "The template is parsed to a syntax tree and never rendered; string constants, "
+    "concatenation, `join`, `replace`, `reverse`, slices and `set` variables are followed "
+    "so that split-up names are recognised.",
+    "high MS-TPL-001 model.gguf:tokenizer.chat_template@213 chat template accesses Python "
+    "internals: __globals__ (line 1)",
+    "Do not use the model with a loader that renders templates. Replace the template with "
+    "the one from the original model.",
+    "None in the 88 published templates of the built-in library.",
+    (_CVE_2024_34359, _JINJA_SANDBOX, _CWE_1336),
+)
+TPL_SUSPICIOUS = Rule(
+    "MS-TPL-002",
+    "Chat template uses a suspicious construct",
+    Severity.MEDIUM,
+    "The template uses a Jinja or web-framework global that injection gadgets start from "
+    "(`cycler`, `joiner`, `lipsum`, `self`, `config`, `request`, ...) or loads another "
+    "template.",
+    "Chat templates format messages; they have no use for these names. Their presence "
+    "does not prove an attack, but it catches gadgets whose attribute names are hidden "
+    "too well for MS-TPL-001. A variable the template defines itself is not reported.",
+    "medium MS-TPL-002 model.gguf:tokenizer.chat_template@213 chat template uses the global "
+    "'cycler', a common injection gadget (line 1)",
+    "Read the template before you use the model.",
+    "A runtime that passes its own `config` variable to the template.",
+    (_CVE_2024_34359, _CWE_1336),
+)
+TPL_UNPARSABLE = Rule(
+    "MS-TPL-003",
+    "Chat template cannot be parsed",
+    Severity.MEDIUM,
+    "Jinja reports a syntax error, so the template could not be checked.",
+    "The parser accepts standard Jinja, `break`/`continue` and the `generation` tag that "
+    "Transformers adds. Anything else fails in most loaders as well, or targets a loader "
+    "with its own extensions.",
+    "medium MS-TPL-003 model.gguf:tokenizer.chat_template@213 chat template cannot be "
+    "parsed: unexpected '}' (line 3)",
+    "Compare the template with the one from the original model.",
+    "Templates that rely on a tag of one specific runtime.",
+    (_CHAT_TEMPLATES,),
+)
+TPL_UNKNOWN = Rule(
+    "MS-TPL-004",
+    "Chat template is not a known published one",
+    Severity.INFO,
+    "The template passed every check, but its hash is not in the library of published templates.",
+    "The library holds hashes of the templates in llama.cpp's repository at a pinned "
+    "commit (`modelsentry/models/policies/chat_templates.yaml`). Line endings and trailing "
+    "spaces are ignored. A template can also mislead a model through its wording, which "
+    "no syntax check detects; an unknown template is a hint to read it once.",
+    "info MS-TPL-004 model.gguf:tokenizer.chat_template@213 chat template passes every "
+    "check but is not in the library of published templates",
+    "Optional: compare the template with the one from the original model.",
+    "Expected for most fine-tuned models.",
+    (_CHAT_TEMPLATES,),
+)
+ONNX_EXTERNAL_PATH = Rule(
+    "MS-ONNX-001",
+    "ONNX tensor data outside the model directory",
+    Severity.HIGH,
+    "A tensor's external data location is absolute, contains `..` or is a URL.",
+    "Large ONNX models keep tensors in side files named relative to the model. Libraries "
+    "that did not confine the name let a model read any file the process can read "
+    "(CVE-2022-25882, bypassed again in CVE-2024-27318). Locations are checked in "
+    "initializers, node attributes, subgraphs, functions and training graphs, with `/` "
+    "and `\\` treated alike. The target is never opened.",
+    "high MS-ONNX-001 model.onnx@57 tensor data is read from '../../etc/passwd', outside "
+    "the model directory",
+    "Do not load the model. A correct export stores its data next to the model file.",
+    "None known; the ONNX specification forbids `..` in locations.",
+    (
+        ("CVE-2024-27318", "https://nvd.nist.gov/vuln/detail/CVE-2024-27318"),
+        ("CVE-2022-25882", "https://nvd.nist.gov/vuln/detail/CVE-2022-25882"),
+        _ONNX_EXTERNAL_DATA,
+        _CWE_22,
+    ),
+)
+ONNX_CUSTOM_DOMAIN = Rule(
+    "MS-ONNX-002",
+    "ONNX model uses a custom operator domain",
+    Severity.MEDIUM,
+    "The graph uses operators outside the standard ONNX and ONNX Runtime domains.",
+    "Custom operators only run after the user registers a native library or Python code "
+    "that implements them, and that code runs with full privileges. Operators the model "
+    "defines itself as ONNX functions are not reported.",
+    "medium MS-ONNX-002 model.onnx@57 custom operator domain 'com.example': Decode",
+    "Find out which library provides the domain and whether you trust it.",
+    "Expected for models that use ONNX Runtime extensions or vendor accelerators.",
+    (
+        (
+            "ONNX Runtime custom operators",
+            "https://onnxruntime.ai/docs/reference/operators/add-custom-op.html",
+        ),
+    ),
+)
+ST_OUT_OF_BOUNDS = Rule(
+    "MS-ST-001",
+    "Safetensors header points outside the file",
+    Severity.HIGH,
+    "The declared header length or a tensor's data offset lies beyond the end of the file "
+    "or above the format's 100 MB header limit.",
+    "A parser that trusts these numbers reads out of bounds or allocates an arbitrary "
+    "amount of memory. The reference implementation rejects such files; other "
+    "implementations may not.",
+    "high MS-ST-001 model.safetensors tensor 'b' at [16, 1048576] lies outside the 32-byte "
+    "data buffer",
+    "Do not load the file. Download it again and compare its hash with the publisher's.",
+    "Interrupted downloads, which are unusable anyway.",
+    (_SAFETENSORS_FORMAT, ("CWE-125", "https://cwe.mitre.org/data/definitions/125.html")),
+)
+ST_INCONSISTENT = Rule(
+    "MS-ST-002",
+    "Inconsistent safetensors header",
+    Severity.MEDIUM,
+    "The header is not valid JSON, repeats a key, uses an unknown dtype, or its tensors "
+    "overlap, leave gaps or do not match their shapes.",
+    "Safetensors requires tensors to cover the data buffer exactly, which rules out hidden "
+    "data and files that two parsers read differently. The checks follow the reference "
+    "implementation; duplicate keys are reported in addition.",
+    "medium MS-ST-002 model.safetensors tensor 'b' at [8, 24] overlaps another tensor",
+    "Do not load the file. Ask the publisher to export it again.",
+    "Files written by incomplete third-party implementations, or a dtype added to the "
+    "format after safetensors 0.8.0.",
+    (_SAFETENSORS_FORMAT,),
+)
+YARA_MATCH = Rule(
+    "MS-YAR-001",
+    "YARA rule matched",
+    Severity.HIGH,
+    "A signature from the built-in YARA rule set matches the file.",
+    "Signatures are a fast second opinion next to the analyzers. They cover dangerous "
+    "pickle imports, template injection in GGUF, bytecode in Keras configurations and "
+    "shell one-liners in any format. The first 32 MiB of each decompressed stream are "
+    "matched (`MODELSENTRY_SIGNATURE_WINDOW_BYTES`). The severity comes from the rule; "
+    "the sources are in `modelsentry/yara/rules/`.",
+    "critical MS-YAR-001 model.pkl@2 matches YARA rule Pickle_Command_Execution: pickle "
+    "imports a function that runs a system command",
+    "Treat the file as malicious until the matching bytes are explained.",
+    "Security training data or documentation stored inside a model file.",
+    (("YARA documentation", "https://yara.readthedocs.io/"),),
+)
 FMT_NOT_ANALYSED = Rule(
     "MS-FMT-001",
     "Format not analysed",
@@ -179,10 +439,12 @@ FMT_NOT_ANALYSED = Rule(
     "The file was recognised (or not) but this version of ModelSentry has no analyzer "
     "for its format.",
     "Pickle-based formats (raw pickle, PyTorch zip and legacy checkpoints, joblib, "
-    "NumPy `.npy`/`.npz`) are analysed. Keras, HDF5, GGUF, safetensors and ONNX analyzers "
-    "arrive in milestone M2. Unknown files are tried as protocol 0/1 pickles (which have "
-    "no magic bytes) before being reported here.",
-    "info MS-FMT-001 model.gguf format gguf: no analyzer in this version",
+    "NumPy `.npy`/`.npz`), Keras (`.keras`, HDF5), GGUF, ONNX and safetensors are "
+    "analysed. Unknown files are tried as ONNX, as HDF5 or zip with leading data, and as "
+    "protocol 0/1 pickles (none of which start with magic bytes) before being reported "
+    "here. TensorFlow SavedModel has no analyzer yet, and only pickles are analysed "
+    "inside a gzip, zlib, bz2 or xz stream.",
+    "info MS-FMT-001 saved_model.pb unrecognised format: no analyzer in this version",
     "Nothing to fix. Re-scan with a later ModelSentry version for full coverage.",
     "Not applicable (informational).",
     (_TORCH_SER,),
@@ -205,8 +467,8 @@ FMT_MALFORMED_CONTAINER = Rule(
     "MS-FMT-003",
     "Malformed container",
     Severity.MEDIUM,
-    "A zip, tar, gzip, zlib, bz2, xz or `.npy` container is corrupt, so the pickle inside "
-    "could not be fully extracted.",
+    "A container (zip, tar, gzip, zlib, bz2, xz, `.npy`, HDF5, GGUF or ONNX) or a Keras "
+    "configuration is corrupt, so its contents could not be fully analysed.",
     "Corrupt containers can be accidental, but they are also used to make one parser see "
     "different content than another. ModelSentry reports instead of guessing.",
     "medium MS-FMT-003 model.pt malformed zip: File is not a zip file",
@@ -218,8 +480,9 @@ SCAN_LIMIT = Rule(
     "MS-SCAN-001",
     "Scan stopped at a resource limit",
     Severity.HIGH,
-    "A safety limit (file size, decompressed size, opcode count, zip members, nesting "
-    "depth or pickle streams per file) was reached, so part of the file was not analysed.",
+    "A safety limit (file size, decompressed size, opcode or metadata count, archive "
+    "members, nesting depth, pickle streams per file or matching time) was reached, so "
+    "part of the file was not analysed.",
     "Limits stop decompression bombs and pathological inputs from exhausting memory or "
     "time. An incomplete scan must never look clean, so hitting a limit is itself a high "
     "finding: an attacker could pad a file to push a payload past the limit.",
@@ -249,6 +512,19 @@ RULES: tuple[Rule, ...] = (
     PKL_ATTRIBUTE_TRAVERSAL,
     PKL_EXTENSION_OPCODE,
     PKL_MALFORMED,
+    KER_BYTECODE,
+    KER_DANGEROUS_CALLABLE,
+    KER_CUSTOM_OBJECT,
+    KER_EXTERNAL_FILE,
+    TPL_INTERNALS,
+    TPL_SUSPICIOUS,
+    TPL_UNPARSABLE,
+    TPL_UNKNOWN,
+    ONNX_EXTERNAL_PATH,
+    ONNX_CUSTOM_DOMAIN,
+    ST_OUT_OF_BOUNDS,
+    ST_INCONSISTENT,
+    YARA_MATCH,
     FMT_NOT_ANALYSED,
     FMT_UNSUPPORTED_COMPRESSION,
     FMT_MALFORMED_CONTAINER,

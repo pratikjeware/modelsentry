@@ -18,11 +18,13 @@ classifiers = [
 ]
 dependencies = [
     "h5py>=3.16.0",
+    "jinja2>=3.1.6",
     "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.3",
     "rich>=15.0.0",
     "typer>=0.29.3",
+    "yara-python>=4.5.4",
 ]
 
 [project.scripts]
@@ -37,11 +39,11 @@ dev = [
     "bandit>=1.9.4",
     "deptry>=0.25.1",
     "gguf>=0.19.0",
-    "jinja2>=3.1.6",
     "mkdocs>=1.6.1",
     "mkdocs-material>=9.8.2",
     "mypy>=2.4.1",
     "numpy>=2.4",
+    "onnx>=1.24.0",
     "pip-audit>=2.10.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
@@ -98,8 +100,8 @@ warn_unreachable = true
 files = ["modelsentry", "tests"]
 
 [[tool.mypy.overrides]]
-# gguf and h5py ship no type information (checked gguf 0.19.0, h5py 3.16.0).
-module = ["gguf", "gguf.*", "h5py", "h5py.*"]
+# These ship no type information (checked gguf 0.19.0, h5py 3.16.0, yara-python 4.5.4).
+module = ["gguf", "gguf.*", "h5py", "h5py.*", "yara"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

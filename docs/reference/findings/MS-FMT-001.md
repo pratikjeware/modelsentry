@@ -8,12 +8,12 @@ The file was recognised (or not) but this version of ModelSentry has no analyzer
 
 ## Description
 
-Pickle-based formats (raw pickle, PyTorch zip and legacy checkpoints, joblib, NumPy `.npy`/`.npz`) are analysed. Keras, HDF5, GGUF, safetensors and ONNX analyzers arrive in milestone M2. Unknown files are tried as protocol 0/1 pickles (which have no magic bytes) before being reported here.
+Pickle-based formats (raw pickle, PyTorch zip and legacy checkpoints, joblib, NumPy `.npy`/`.npz`), Keras (`.keras`, HDF5), GGUF, ONNX and safetensors are analysed. Unknown files are tried as ONNX, as HDF5 or zip with leading data, and as protocol 0/1 pickles (none of which start with magic bytes) before being reported here. TensorFlow SavedModel has no analyzer yet, and only pickles are analysed inside a gzip, zlib, bz2 or xz stream.
 
 ## Example evidence
 
 ```text
-info MS-FMT-001 model.gguf format gguf: no analyzer in this version
+info MS-FMT-001 saved_model.pb unrecognised format: no analyzer in this version
 ```
 
 ## Remediation

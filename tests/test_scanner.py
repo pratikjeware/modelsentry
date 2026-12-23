@@ -15,10 +15,14 @@ import pytest
 
 from modelsentry.corpus import containers
 from modelsentry.corpus.containers import TensorSpec
+from modelsentry.corpus.keras import legacy_h5_external_link
+from modelsentry.corpus.onnx import TRAVERSAL_VARIANTS, onnx_model
 from modelsentry.corpus.payloads import PAYLOADS_BY_SLUG
 from modelsentry.findings import ScanResult, Severity
+from modelsentry.models import scanner as scanner_module
 from modelsentry.models.limits import ScanLimits
 from modelsentry.models.scanner import Scanner, iter_files
+from modelsentry.models.streams import BoundedReader
 from tests.scan_helpers import globals_of, rule_ids
 
 OS_SYSTEM_P2 = b"\x80\x02cos\nsystem\nX\x01\x00\x00\x00x\x85R."
@@ -28,7 +32,8 @@ TENSORS = (TensorSpec("w", "FloatStorage", (2,)),)
 def scan(tmp_path: Path, data: bytes, name: str = "model.bin", **limits: int) -> ScanResult:
     path = tmp_path / name
     path.write_bytes(data)
-    return Scanner(limits=ScanLimits(**limits)).scan_file(path)
+    # Without signatures: these tests are about the analyzers and containers.
+    return Scanner(limits=ScanLimits(**limits), signatures=None).scan_file(path)
 
 
 def _zip(entries: list[tuple[str, bytes]], compression: int = zipfile.ZIP_STORED) -> bytes:
@@ -242,20 +247,81 @@ def test_npz_member_without_magic(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("data", "label"),
+    ("data", "label", "rule"),
     [
-        (b"\x89HDF\r\n\x1a\n" + bytes(8), "hdf5"),
-        (b"GGUF\x03\x00\x00\x00", "gguf"),
-        (struct.pack("<Q", 20) + b'{"a": 1}', "safetensors"),
+        (b"\x89HDF\r\n\x1a\n" + bytes(8), "hdf5", "MS-FMT-003"),
+        (b"GGUF\x03\x00\x00\x00", "gguf", "MS-FMT-003"),
+        (struct.pack("<Q", 20) + b'{"a": 1}', "safetensors", "MS-ST-001"),
     ],
 )
-def test_formats_for_later_milestones_are_informational(
-    tmp_path: Path, data: bytes, label: str
+def test_truncated_files_of_other_formats(
+    tmp_path: Path, data: bytes, label: str, rule: str
 ) -> None:
     result = scan(tmp_path, data)
-    assert result.artifact_format == label
-    assert rule_ids(list(result.findings)) == ["MS-FMT-001"]
-    assert f"format {label}: no analyzer" in result.findings[0].message
+    assert (result.artifact_format, rule_ids(list(result.findings))) == (label, [rule])
+
+
+KERAS_GADGET = b'{"class_name": "function", "module": "os", "config": "system"}'
+
+
+def test_keras_zip_members(tmp_path: Path) -> None:
+    keras = scan(tmp_path, _zip([("config.json", KERAS_GADGET)]), "m.keras")
+    assert (keras.artifact_format, rule_ids(list(keras.findings))) == ("keras", ["MS-KER-002"])
+    assert keras.findings[0].location.member == "config.json"
+    nested = scan(tmp_path, _zip([("sub/config.json", KERAS_GADGET)]), "m.zip")
+    assert rule_ids(list(nested.findings)) == ["MS-FMT-001"]
+
+
+@pytest.mark.parametrize("compression", [zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED])
+def test_hdf5_zip_member(tmp_path: Path, compression: int) -> None:
+    result = scan(
+        tmp_path, _zip([("model.weights.h5", legacy_h5_external_link())], compression), "m.keras"
+    )
+    assert (result.artifact_format, rule_ids(list(result.findings))) == ("keras", ["MS-KER-004"])
+
+
+def test_oversized_keras_members(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(scanner_module, "MAX_CONFIG_BYTES", 10)
+    monkeypatch.setattr(scanner_module, "_MAX_COMPRESSED_HDF5", 10)
+    config = scan(tmp_path, _zip([("config.json", KERAS_GADGET)]), "m.keras")
+    assert rule_ids(list(config.findings)) == ["MS-SCAN-001"]
+    archive = _zip([("w.h5", legacy_h5_external_link())], zipfile.ZIP_DEFLATED)
+    weights = scan(tmp_path, archive, "m.keras")
+    assert rule_ids(list(weights.findings)) == ["MS-SCAN-001"]
+
+
+def test_formats_hidden_behind_leading_data(tmp_path: Path) -> None:
+    prefixed_zip = scan(tmp_path, b"harmless text\n" + _zip([("config.json", KERAS_GADGET)]))
+    assert prefixed_zip.artifact_format == "keras"
+    assert "MS-KER-002" in rule_ids(list(prefixed_zip.findings))
+    for size in (512, 2048):
+        hdf5 = scan(tmp_path, b"#" * size + legacy_h5_external_link())
+        assert hdf5.artifact_format == "hdf5"
+        assert "MS-KER-004" in rule_ids(list(hdf5.findings))
+
+
+def test_file_that_is_both_onnx_and_zip_gets_both_analyses(tmp_path: Path) -> None:
+    model = onnx_model(TRAVERSAL_VARIANTS["parent-directory"][0])
+    archive = _zip([("config.json", KERAS_GADGET)])
+    # The zip becomes the payload of an unknown length-delimited protobuf field.
+    length = bytes([len(archive) % 128 | 128, len(archive) // 128])
+    result = scan(tmp_path, model + b"\xfa\x7f" + length + archive)
+    assert result.artifact_format == "onnx"
+    assert {"MS-ONNX-001", "MS-KER-002"} <= set(rule_ids(list(result.findings)))
+
+
+def test_signatures_see_the_part_after_the_pickle(tmp_path: Path) -> None:
+    shell = b"bash -c 'cat </dev/tcp/127.0.0.1/9'"
+    path = tmp_path / "m.bin"
+    for data in (
+        pickle.dumps(1, protocol=2) + shell,
+        gzip.compress(pickle.dumps(1, protocol=2) + shell),
+        _zip([("archive/data.pkl", pickle.dumps(1, protocol=2) + shell)]),
+        _tar([("pickle", pickle.dumps(1, protocol=2) + shell)]),
+        b"some text " + shell,
+    ):
+        path.write_bytes(data)
+        assert "MS-YAR-001" in rule_ids(list(Scanner().scan_file(path).findings))
 
 
 def test_unknown_files(tmp_path: Path) -> None:
@@ -292,3 +358,9 @@ def test_iter_files_and_scan_paths(tmp_path: Path) -> None:
     assert files == [tmp_path / "a.pkl", tmp_path / "b" / "c.pkl", explicit]
     results = Scanner().scan_paths([tmp_path])
     assert [r.max_severity for r in results] == [Severity.CRITICAL, None]
+
+
+def test_signatures_still_see_a_stream_that_exceeds_its_limit() -> None:
+    reader = BoundedReader(io.BytesIO(b"abcdefgh"), 4, "test size", record=8)
+    assert reader.read(2) == b"ab"
+    assert reader.recorded() == b"ab"  # The next read crosses the limit; no exception.

@@ -12,6 +12,19 @@ Every finding ID ModelSentry reports, with its default severity. Each page expla
 | [MS-PKL-004](MS-PKL-004.md) | Pickle import traverses attributes (dotted name) | high |
 | [MS-PKL-005](MS-PKL-005.md) | Pickle uses the extension registry (EXT1/EXT2/EXT4) | high |
 | [MS-PKL-006](MS-PKL-006.md) | Malformed pickle stream | medium |
+| [MS-KER-001](MS-KER-001.md) | Keras model carries serialized code | high |
+| [MS-KER-002](MS-KER-002.md) | Keras model references a dangerous callable | critical |
+| [MS-KER-003](MS-KER-003.md) | Keras model needs a custom object | medium |
+| [MS-KER-004](MS-KER-004.md) | Keras or HDF5 file reads another file | high |
+| [MS-TPL-001](MS-TPL-001.md) | Chat template reaches Python internals | high |
+| [MS-TPL-002](MS-TPL-002.md) | Chat template uses a suspicious construct | medium |
+| [MS-TPL-003](MS-TPL-003.md) | Chat template cannot be parsed | medium |
+| [MS-TPL-004](MS-TPL-004.md) | Chat template is not a known published one | info |
+| [MS-ONNX-001](MS-ONNX-001.md) | ONNX tensor data outside the model directory | high |
+| [MS-ONNX-002](MS-ONNX-002.md) | ONNX model uses a custom operator domain | medium |
+| [MS-ST-001](MS-ST-001.md) | Safetensors header points outside the file | high |
+| [MS-ST-002](MS-ST-002.md) | Inconsistent safetensors header | medium |
+| [MS-YAR-001](MS-YAR-001.md) | YARA rule matched | high |
 | [MS-FMT-001](MS-FMT-001.md) | Format not analysed | info |
 | [MS-FMT-002](MS-FMT-002.md) | Unsupported compression | medium |
 | [MS-FMT-003](MS-FMT-003.md) | Malformed container | medium |

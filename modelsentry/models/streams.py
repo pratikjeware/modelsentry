@@ -49,6 +49,8 @@ class BoundedReader:
         source: Underlying binary stream.
         limit: Maximum number of bytes that may be consumed.
         what: Description used in error messages, ending in ``" size"``.
+        record: Keep a copy of the first ``record`` bytes read, for
+            :meth:`recorded`.
 
     Example:
         >>> import io
@@ -57,10 +59,12 @@ class BoundedReader:
         (b'ab\n', 3, b'cd', b'')
     """
 
-    def __init__(self, source: BinarySource, limit: int, what: str) -> None:
+    def __init__(self, source: BinarySource, limit: int, what: str, *, record: int = 0) -> None:
         """Wrap ``source``."""
         self._source = source
         self._limit = limit
+        self._record = record
+        self._recorded = bytearray()
         self._what = what
         self._position = 0
         self._pushback = b""
@@ -77,7 +81,31 @@ class BoundedReader:
         if self._position > self._limit:
             msg = f"{self._what} limit of {self._limit} bytes reached"
             raise LimitExceededError(msg)
+        if len(self._recorded) < self._record:
+            self._recorded += data[: self._record - len(self._recorded)]
         return data
+
+    def recorded(self) -> bytes:
+        r"""Return the first ``record`` bytes of the stream, reading on if necessary.
+
+        Analyzers may stop early (a pickle ends at ``STOP``), so the rest of the window
+        is read here. A read error or limit in that remainder ends the window: errors
+        the analyzer itself ran into have already been reported by it.
+
+        Example:
+            >>> import io
+            >>> reader = BoundedReader(io.BytesIO(b"abcdef"), 10, "test size", record=4)
+            >>> reader.read(2), reader.recorded()
+            (b'ab', b'abcd')
+        """
+        while len(self._recorded) < self._record:
+            try:
+                chunk = self.read(min(_CHUNK, self._record - len(self._recorded)))
+            except (StreamReadError, LimitExceededError):
+                break
+            if not chunk:
+                break
+        return bytes(self._recorded)
 
     def readline(self, size: int = -1) -> bytes:
         r"""Read one line including its ``\n`` (bounded by ``size`` and the limit)."""

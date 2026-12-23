@@ -11,7 +11,7 @@ from pathlib import Path
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from modelsentry.models.limits import GIB, ScanLimits
+from modelsentry.models.limits import GIB, MIB, ScanLimits
 
 
 class LogLevel(StrEnum):
@@ -33,10 +33,12 @@ class Settings(BaseSettings):
         pickle_policy: Custom pickle allow/deny policy (YAML); ``None`` uses the
             built-in policy.
         max_stream_bytes: Bytes read from any single stream (bounds decompression bombs).
-        max_opcodes: Pickle opcodes analysed per stream.
-        max_members: Zip or tar members inspected per archive.
+        max_opcodes: Pickle opcodes, GGUF metadata values or ONNX protobuf fields
+            analysed per stream.
+        max_members: Zip or tar members, or HDF5 objects, inspected per file.
         max_streams: Concatenated pickle streams analysed per file.
         max_depth: Nesting depth of containers and embedded pickles.
+        signature_window_bytes: Leading bytes of each stream matched against YARA rules.
         picklescan_command: Command prefix used to run picklescan in ``crosscheck``.
         modelscan_command: Command prefix used to run modelscan in ``crosscheck``.
         fickling_command: Command prefix used to run fickling in ``crosscheck``.
@@ -63,6 +65,7 @@ class Settings(BaseSettings):
     max_members: int = Field(default=10_000, gt=0)
     max_streams: int = Field(default=64, gt=0)
     max_depth: int = Field(default=4, gt=0)
+    signature_window_bytes: int = Field(default=32 * MIB, gt=0)
     picklescan_command: list[str] = Field(default_factory=lambda: ["picklescan"], min_length=1)
     modelscan_command: list[str] = Field(default_factory=lambda: ["modelscan"], min_length=1)
     fickling_command: list[str] = Field(default_factory=lambda: ["fickling"], min_length=1)
@@ -81,6 +84,7 @@ class Settings(BaseSettings):
             max_members=self.max_members,
             max_streams=self.max_streams,
             max_depth=self.max_depth,
+            signature_window_bytes=self.signature_window_bytes,
         )
 
     def tool_commands(self) -> dict[str, list[str]]:
