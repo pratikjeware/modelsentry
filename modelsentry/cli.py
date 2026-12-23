@@ -6,7 +6,7 @@ result. Exit codes:
 * ``corpus`` commands: 0 success, 1 expected failure (message logged), 2 usage error;
 * ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
   an MCP configuration;
-* ``scan``, ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or
+* ``scan``, ``mcp check``, ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or
   above ``--fail-on`` / gate failed, 2 usage or configuration error (for example an
   invalid policy file).
 """
@@ -35,6 +35,8 @@ from modelsentry.evaluate import PICKLE_FORMATS, Evaluation, evaluate_corpus
 from modelsentry.findings import ScanResult, Severity
 from modelsentry.log import configure_logging
 from modelsentry.mcp.config_parse import McpConfig, load_config
+from modelsentry.mcp.definitions import load_capture
+from modelsentry.mcp.shadowing import analyse_servers
 from modelsentry.models.external import crosscheck, default_tools
 from modelsentry.models.policy import default_policy, load_policy
 from modelsentry.models.scanner import Scanner
@@ -60,7 +62,9 @@ rules_app = typer.Typer(
     help="List finding rules and generate their reference pages.", no_args_is_help=True
 )
 app.add_typer(rules_app, name="rules")
-mcp_app = typer.Typer(help="Inspect MCP client configurations.", no_args_is_help=True)
+mcp_app = typer.Typer(
+    help="Inspect MCP client configurations and server definitions.", no_args_is_help=True
+)
 app.add_typer(mcp_app, name="mcp")
 
 _CONFIG_ERROR = 2
@@ -75,6 +79,13 @@ class OutputFormat(StrEnum):
 
     TABLE = "table"
     JSON = "json"
+
+
+_Format = Annotated[OutputFormat, typer.Option("--format", help="Report format.")]
+_Output = Annotated[Path | None, typer.Option(help="Write the report to this file.")]
+_FailOn = Annotated[
+    Severity, typer.Option(help="Exit with code 1 if any finding is at least this severe.")
+]
 
 
 def _version_callback(value: bool) -> None:
@@ -189,13 +200,9 @@ def corpus_catalogue(
 def scan(
     ctx: typer.Context,
     paths: _ExistingPaths,
-    output_format: Annotated[
-        OutputFormat, typer.Option("--format", help="Report format.")
-    ] = OutputFormat.TABLE,
-    output: Annotated[Path | None, typer.Option(help="Write the report to this file.")] = None,
-    fail_on: Annotated[
-        Severity, typer.Option(help="Exit with code 1 if any finding is at least this severe.")
-    ] = Severity.HIGH,
+    output_format: _Format = OutputFormat.TABLE,
+    output: _Output = None,
+    fail_on: _FailOn = Severity.HIGH,
 ) -> None:
     """Scan model files for code execution and unsafe references.
 
@@ -206,18 +213,7 @@ def scan(
 
     Usage example: modelsentry scan model.pt --fail-on high --format json --output report.json
     """
-    results = _scanner(ctx).scan_paths(paths)
-    if output_format is OutputFormat.JSON:
-        _write(scan_json(results), output)
-    elif output is None:
-        Console().print(findings_table(results))
-    else:
-        with output.open("w", encoding="utf-8") as handle:
-            Console(file=handle, width=200).print(findings_table(results))
-    failing = sum(len(result.at_or_above(fail_on)) for result in results)
-    if failing:
-        logger.warning("%d finding(s) at or above %s", failing, fail_on)
-        raise typer.Exit(code=1)
+    _report(_scanner(ctx).scan_paths(paths), output_format, output, fail_on)
 
 
 @app.command("evaluate")
@@ -339,6 +335,33 @@ def mcp_list(
         raise typer.Exit(code=1)
 
 
+@mcp_app.command("check")
+def mcp_check(
+    captures: Annotated[
+        list[Path],
+        typer.Argument(exists=True, dir_okay=False, help="JSON files with server definitions."),
+    ],
+    output_format: _Format = OutputFormat.TABLE,
+    output: _Output = None,
+    fail_on: _FailOn = Severity.HIGH,
+) -> None:
+    """Check the tool definitions of MCP servers for hidden instructions.
+
+    Reads saved `tools/list` results, or captures with several servers, which are also
+    compared with each other. Nothing is started or contacted.
+
+    Usage example: modelsentry mcp check tools.json --fail-on medium
+    """
+    results: list[ScanResult] = []
+    for path in captures:
+        try:
+            findings = analyse_servers(load_capture(path), str(path))
+        except ModelSentryError as exc:
+            _fail(exc, _CONFIG_ERROR)
+        results.append(ScanResult(str(path), "mcp-definitions", tuple(findings)))
+    _report(results, output_format, output, fail_on)
+
+
 @rules_app.command("list")
 def rules_list() -> None:
     """List every finding rule with its default severity.
@@ -380,6 +403,23 @@ def _settings(ctx: typer.Context) -> Settings:
 def _fail(exc: ModelSentryError, code: int = 1) -> NoReturn:
     logger.error("%s", exc)
     raise typer.Exit(code=code) from exc
+
+
+def _report(
+    results: list[ScanResult], output_format: OutputFormat, output: Path | None, fail_on: Severity
+) -> None:
+    """Write a findings report and exit with code 1 if a finding reaches ``fail_on``."""
+    if output_format is OutputFormat.JSON:
+        _write(scan_json(results), output)
+    elif output is None:
+        Console().print(findings_table(results))
+    else:
+        with output.open("w", encoding="utf-8") as handle:
+            Console(file=handle, width=200).print(findings_table(results))
+    failing = sum(len(result.at_or_above(fail_on)) for result in results)
+    if failing:
+        logger.warning("%d finding(s) at or above %s", failing, fail_on)
+        raise typer.Exit(code=1)
 
 
 def _scanner(ctx: typer.Context) -> Scanner:

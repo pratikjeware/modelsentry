@@ -77,6 +77,12 @@ nav:
           - "MS-ST-001": reference/findings/MS-ST-001.md
           - "MS-ST-002": reference/findings/MS-ST-002.md
           - "MS-YAR-001": reference/findings/MS-YAR-001.md
+          - "MCP-DESC-001": reference/findings/MCP-DESC-001.md
+          - "MCP-DESC-002": reference/findings/MCP-DESC-002.md
+          - "MCP-DESC-003": reference/findings/MCP-DESC-003.md
+          - "MCP-DESC-004": reference/findings/MCP-DESC-004.md
+          - "MCP-DESC-005": reference/findings/MCP-DESC-005.md
+          - "MCP-DESC-006": reference/findings/MCP-DESC-006.md
           - "MS-FMT-001": reference/findings/MS-FMT-001.md
           - "MS-FMT-002": reference/findings/MS-FMT-002.md
           - "MS-FMT-003": reference/findings/MS-FMT-003.md
@@ -93,6 +99,7 @@ nav:
       - "0006 Static analyzers for other formats": decisions/0006-static-format-analyzers.md
       - "0007 YARA as a second opinion": decisions/0007-yara-signatures.md
       - "0008 Reading MCP configurations": decisions/0008-mcp-configuration-reading.md
+      - "0009 Rules for poisoned definitions": decisions/0009-mcp-description-rules.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md

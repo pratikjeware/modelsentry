@@ -90,5 +90,7 @@ release when the finding catalogue is written in M7).
 - Backdoored weights / data poisoning (non-goal in the plan).
 - MCP servers and the Docker sandbox (M3/M4). So far only client configurations are read:
   as bounded JSON, without starting a server, expanding variables or printing the values of
-  environment variables and headers.
+  environment variables and headers. Tool definitions are read from saved files.
+- **Reworded poisoning.** The definition rules look for known phrases in English. An
+  instruction in other words or another language is not found.
 - Protecting against a malicious maintainer with write access to `main`.
