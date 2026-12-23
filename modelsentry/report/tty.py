@@ -1,11 +1,15 @@
-"""Terminal output for ``modelsentry scan`` and ``modelsentry evaluate``."""
+"""Terminal output for ``modelsentry scan``, ``evaluate`` and ``mcp list``."""
 
+import shlex
 from collections.abc import Sequence
 
 from rich.table import Table
+from rich.text import Text
 
 from modelsentry.evaluate import Evaluation
 from modelsentry.findings import ScanResult, Severity
+from modelsentry.mcp.config_parse import McpConfig, McpServer
+from modelsentry.models.text import shorten
 
 _STYLES = {
     Severity.CRITICAL: "bold red",
@@ -14,6 +18,8 @@ _STYLES = {
     Severity.LOW: "cyan",
     Severity.INFO: "dim",
 }
+
+_MAX_CELL = 2000
 
 
 def findings_table(results: Sequence[ScanResult]) -> Table:
@@ -54,3 +60,35 @@ def evaluation_table(evaluation: Evaluation) -> Table:
     verdict = "[green]PASS[/green]" if evaluation.passed else "[red]FAIL[/red]"
     table.add_row("Gate", verdict)
     return table
+
+
+def servers_table(configs: Sequence[McpConfig]) -> Table:
+    """One row per MCP server; environment and header values are left out."""
+    table = Table(title="MCP servers")
+    for column in ("Config", "Section", "Server", "Transport", "Target", "Variables, headers"):
+        table.add_column(column, overflow="fold")
+    for config in configs:
+        for server in config.servers:
+            cells = (
+                config.path,
+                server.section,
+                server.name,
+                str(server.transport),
+                _target(server),
+                ", ".join([*server.env, *server.headers]),
+            )
+            # Text: names come from the file and must not be read as rich markup.
+            table.add_row(*(Text(shorten(cell, _MAX_CELL)) for cell in cells))
+    return table
+
+
+def _target(server: McpServer) -> str:
+    """Everything the entry runs or connects to, whichever transport it declares."""
+    parts = []
+    if server.command:
+        parts.append(shlex.join([server.command, *server.args]))
+    if server.url:
+        parts.append(server.url)
+    if server.headers_helper:
+        parts.append(f"headersHelper: {server.headers_helper}")
+    return " | ".join(parts)

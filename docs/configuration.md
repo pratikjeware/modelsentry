@@ -90,4 +90,5 @@ reports reaching one of its own as a finding.
 | Safetensors header | 100 MB (the reference implementation's limit) | `modelsentry.models.sniff.SAFETENSORS_MAX_HEADER` |
 | Chat template | 1 MiB | `modelsentry.models.jinja_scan.MAX_TEMPLATE_BYTES` |
 | ONNX message nesting | 100 | `modelsentry/models/onnx_scan.py` |
+| MCP client configuration | 16 MiB (a larger file is an error, exit 2) | `modelsentry.mcp.config_parse.MAX_CONFIG_BYTES` |
 | YARA matching time per stream | 30 s | `modelsentry/yara/engine.py` |

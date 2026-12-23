@@ -13,3 +13,4 @@ new ADR that supersedes the old one.
 | [0005](0005-external-crosscheck.md) | Cross-checking against external scanners | Accepted |
 | [0006](0006-static-format-analyzers.md) | Static analyzers for Keras, GGUF, ONNX and safetensors | Accepted |
 | [0007](0007-yara-signatures.md) | YARA rules as a second opinion | Accepted |
+| [0008](0008-mcp-configuration-reading.md) | Reading MCP client configurations | Accepted |

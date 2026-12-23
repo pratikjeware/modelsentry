@@ -88,5 +88,7 @@ release when the finding catalogue is written in M7).
 ## Out of scope
 
 - Backdoored weights / data poisoning (non-goal in the plan).
-- MCP servers and the Docker sandbox (M3/M4).
+- MCP servers and the Docker sandbox (M3/M4). So far only client configurations are read:
+  as bounded JSON, without starting a server, expanding variables or printing the values of
+  environment variables and headers.
 - Protecting against a malicious maintainer with write access to `main`.

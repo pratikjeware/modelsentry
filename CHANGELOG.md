@@ -21,6 +21,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M3: `modelsentry mcp list` reads the server lists of Claude Desktop, Claude Code, Cursor
+  and VS Code configurations without starting anything (ADR 0008).
 - M2: Keras analyzer for `.keras` and `.h5`: Lambda bytecode, pickled torch modules,
   dangerous callables, custom objects, references to other files (`MS-KER-001`..`004`).
 - M2: GGUF metadata parser and chat template analyzer that works on the Jinja syntax tree

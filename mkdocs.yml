@@ -92,6 +92,7 @@ nav:
       - "0005 External scanner cross-check": decisions/0005-external-crosscheck.md
       - "0006 Static analyzers for other formats": decisions/0006-static-format-analyzers.md
       - "0007 YARA as a second opinion": decisions/0007-yara-signatures.md
+      - "0008 Reading MCP configurations": decisions/0008-mcp-configuration-reading.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md

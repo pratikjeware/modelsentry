@@ -1,0 +1,60 @@
+"""Tests for the ``modelsentry mcp`` commands."""
+
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from modelsentry.cli import app
+
+runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def wide_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("COLUMNS", "200")
+
+
+def write(path: Path, servers: object) -> str:
+    path.write_text(json.dumps({"mcpServers": servers}), encoding="utf-8")
+    return str(path)
+
+
+def test_list_shows_servers_without_secret_values(tmp_path: Path) -> None:
+    target = write(
+        tmp_path / "mcp.json",
+        {
+            "files": {"command": "npx", "args": ["-y", "a b"], "env": {"API_KEY": "s3cret"}},
+            "web": {"type": "http", "url": "https://x.test", "headers": {"X-Auth": "s3cret"}},
+            "helper": {"url": "https://y.test", "headersHelper": "./token.sh"},
+        },
+    )
+    result = runner.invoke(app, ["mcp", "list", target])
+    assert result.exit_code == 0, result.output
+    for text in ("npx -y 'a b'", "API_KEY", "https://x.test", "X-Auth", "./token.sh"):
+        assert text in result.output
+    assert "s3cret" not in result.output
+
+
+def test_list_escapes_hostile_names(tmp_path: Path) -> None:
+    target = write(tmp_path / "mcp.json", {"[red]a\x1b[2J": {"command": "x"}})
+    result = runner.invoke(app, ["mcp", "list", target])
+    assert "[red]a\\x1b[2J" in result.output
+    assert "\x1b[2J" not in result.output
+
+
+def test_list_reports_problems_and_still_lists_the_rest(tmp_path: Path) -> None:
+    target = write(tmp_path / "mcp.json", {"bad": {}, "good": {"command": "node"}})
+    result = runner.invoke(app, ["mcp", "list", target])
+    assert result.exit_code == 1
+    assert "good" in result.output
+    assert "server 'bad' in mcpServers" in result.output
+
+
+def test_list_rejects_other_files(tmp_path: Path) -> None:
+    path = tmp_path / "notes.json"
+    path.write_text("[]", encoding="utf-8")
+    result = runner.invoke(app, ["mcp", "list", str(path)])
+    assert result.exit_code == 2
+    assert "does not contain a JSON object" in result.output
