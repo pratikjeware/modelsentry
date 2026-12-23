@@ -101,6 +101,15 @@ jobs:
         run: uvx "semgrep==$SEMGREP_VERSION" --test rules/semgrep
       - name: Semgrep project rules (no loader/render calls)
         run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --config rules/semgrep/forbidden-loaders.yaml modelsentry
+      - name: Semgrep rules for MCP servers (self-test)
+        run: uvx "semgrep==$SEMGREP_VERSION" --test --config modelsentry/mcp/semgrep tests/semgrep
+      - name: mcp source finds the fixtures with the real Semgrep
+        env:
+          MODELSENTRY_SEMGREP_COMMAND: '["uvx", "semgrep==${{ env.SEMGREP_VERSION }}"]'
+        run: |
+          status=0
+          uv run modelsentry mcp source tests/semgrep || status=$?
+          test "$status" -eq 1
       - name: Semgrep p/python (fail on high severity)
         run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --severity ERROR --config p/python modelsentry
       - name: pip-audit (locked runtime and dev dependencies)

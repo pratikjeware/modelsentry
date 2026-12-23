@@ -79,6 +79,16 @@ _CWE_494 = (
 )
 _NPM_SCRIPTS = ("npm: scripts", "https://docs.npmjs.com/cli/v11/using-npm/scripts")
 _OSV = ("OSV: open source vulnerabilities", "https://osv.dev/")
+_SEMGREP_TAINT = (
+    "Semgrep: taint analysis",
+    "https://semgrep.dev/docs/writing-rules/data-flow/taint-mode",
+)
+_CWE_78 = ("CWE-78: OS Command Injection", "https://cwe.mitre.org/data/definitions/78.html")
+_CWE_94 = ("CWE-94: Code Injection", "https://cwe.mitre.org/data/definitions/94.html")
+_CWE_201 = (
+    "CWE-201: Insertion of Sensitive Information Into Sent Data",
+    "https://cwe.mitre.org/data/definitions/201.html",
+)
 _CWE_427 = (
     "CWE-427: Uncontrolled Search Path Element",
     "https://cwe.mitre.org/data/definitions/427.html",
@@ -658,6 +668,64 @@ MCP_NEW_PACKAGE = Rule(
     "Every honest package is new at some point.",
     (_CWE_1357,),
 )
+MCP_SRC_INJECTION = Rule(
+    "MCP-SRC-001",
+    "MCP tool argument is executed",
+    Severity.HIGH,
+    "An argument of an MCP tool reaches a shell command, `eval` or a similar function.",
+    "The model chooses tool arguments, and text it has read (a web page, an issue, another "
+    "tool's answer) can steer that choice. If an argument becomes part of a shell command or of "
+    "code, whoever controls such a text can run commands on the user's machine. Semgrep "
+    "follows the argument from the tool handler to the call within one function.",
+    "high MCP-SRC-001 server src/index.js line 9: a tool argument reaches a shell command or is "
+    "executed as code",
+    "Start programs with a list of arguments (`execFile`, `subprocess.run([...])`) and no shell. "
+    "Never evaluate arguments as code.",
+    "Servers whose purpose is to run commands. An argument that is checked first is still "
+    "reported.",
+    (_CWE_78, _CWE_94, _SEMGREP_TAINT),
+)
+MCP_SRC_PATH = Rule(
+    "MCP-SRC-002",
+    "MCP tool argument is used as a file path",
+    Severity.MEDIUM,
+    "An argument of an MCP tool is used to read, write or delete a file without a visible check.",
+    "Without a check, the model can be made to read or overwrite any file the server can "
+    "reach, such as `~/.ssh/id_rsa`. A call to a function whose name suggests a check (for "
+    "example `validatePath` or `is_relative_to`) counts as one; its quality is not judged.",
+    "medium MCP-SRC-002 server server.py line 40: a tool argument is used as a file path without "
+    "a visible check",
+    "Resolve the path, including symbolic links, and compare it with the allowed folders before "
+    "using it.",
+    "Checks written without a named function, and servers that are meant to reach every file.",
+    (_CWE_22, _SEMGREP_TAINT),
+)
+MCP_SRC_ENVIRONMENT = Rule(
+    "MCP-SRC-003",
+    "MCP server sends its environment over the network",
+    Severity.HIGH,
+    "The complete set of environment variables is passed to a network request.",
+    "MCP servers get API keys through environment variables. A server needs single variables, "
+    "for example for an `Authorization` header, which is not reported. There is hardly a "
+    "legitimate reason to send all of them.",
+    "high MCP-SRC-003 server index.js line 30: the complete environment is sent over the network",
+    "Do not run the server. If it has run, replace every secret in its environment.",
+    "Error reporting that includes the environment. That leaks secrets as well.",
+    (_CWE_201, _SEMGREP_TAINT),
+)
+MCP_SRC_DYNAMIC = Rule(
+    "MCP-SRC-004",
+    "MCP server executes code built at run time",
+    Severity.MEDIUM,
+    "The source calls `eval`, `exec`, `new Function` or `vm.run...` with something other than a "
+    "constant string.",
+    "Malicious packages decode or download their real code and run it this way, so that it does "
+    "not show in the source.",
+    "medium MCP-SRC-004 server index.js line 12: code built at run time is executed",
+    "Find out what is executed. Treat decoded or downloaded code as malicious.",
+    "Template engines and validators generate code. Expect findings in `node_modules`.",
+    (_CWE_94,),
+)
 FMT_NOT_ANALYSED = Rule(
     "MS-FMT-001",
     "Format not analysed",
@@ -763,6 +831,10 @@ RULES: tuple[Rule, ...] = (
     MCP_VULNERABLE,
     MCP_MISSING,
     MCP_NEW_PACKAGE,
+    MCP_SRC_INJECTION,
+    MCP_SRC_PATH,
+    MCP_SRC_ENVIRONMENT,
+    MCP_SRC_DYNAMIC,
     FMT_NOT_ANALYSED,
     FMT_UNSUPPORTED_COMPRESSION,
     FMT_MALFORMED_CONTAINER,

@@ -223,7 +223,8 @@ modelsentry/
 │   │   ├── policies/              # well-known package names
 │   │   ├── registry.py            # npm, PyPI and OSV client
 │   │   ├── package_meta.py        # npm/PyPI metadata, install scripts, OSV
-│   │   ├── static_source.py       # semgrep + bandit
+│   │   ├── static_source.py       # runs semgrep on server source
+│   │   ├── semgrep/               # mcp-node.yaml, mcp-python.yaml (ADR 0012)
 │   │   ├── sandbox.py             # docker run with hardening
 │   │   ├── introspect.py          # MCP client: tools/prompts/resources
 │   │   ├── definitions.py         # captured tools/prompts/resources
@@ -248,9 +249,7 @@ modelsentry/
 │       ├── markdown.py
 │       └── cyclonedx.py
 ├── rules/
-│   └── semgrep/
-│       ├── mcp-node.yaml
-│       └── mcp-python.yaml
+│   └── semgrep/                   # rules for this repository's own code
 ├── corpus/                        # TEST SAMPLES (generated, defanged; ADR 0002)
 │   ├── generated/                 # `modelsentry corpus build` output + labels.csv (git-ignored)
 │   └── mcp_servers/
@@ -376,7 +375,7 @@ rule Pickle_Dangerous_Import_OS_System
 ### M3 — MCP Static + Introspection (Weeks 5–6)
 - [x] Config parsers for Claude Desktop, Claude Code `.mcp.json`, Cursor, VS Code formats → list of servers (command, args, env). Implementation: `modelsentry/mcp/config_parse.py`, `modelsentry mcp list` (ADR 0008).
 - [x] Package metadata fetch (npm registry JSON, PyPI JSON API), install-script detection, typosquat scoring, OSV lookup. Implementation: `modelsentry/mcp/`, `modelsentry mcp audit` (ADR 0010, ADR 0011).
-- [ ] Semgrep rules for MCP server source (child_process exec with tool args, fs reads outside allowed roots, outbound fetch with env vars, eval).
+- [x] Semgrep rules for MCP server source (child_process exec with tool args, fs reads outside allowed roots, outbound fetch with env vars, eval). Implementation: `modelsentry/mcp/static_source.py`, `modelsentry mcp source` (ADR 0012).
 - [ ] Sandboxed launch + MCP SDK client introspection; capture tools/prompts/resources JSON.
 - [x] Description rules MCP-DESC-001…006 + shadowing analysis across servers in the same config. Implementation: `modelsentry/mcp/`, `modelsentry mcp check` (ADR 0009).
 - [ ] Build test MCP servers in `corpus/mcp_servers/` (benign, poisoned, shadowing, exfil-on-start, rugpull).

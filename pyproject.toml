@@ -65,7 +65,7 @@ packages = ["modelsentry"]
 line-length = 100
 target-version = "py312"
 # Semgrep rule fixtures deliberately contain the forbidden calls they must detect.
-extend-exclude = ["corpus/generated", "rules/semgrep"]
+extend-exclude = ["corpus/generated", "rules/semgrep", "tests/semgrep"]
 
 [tool.ruff.lint]
 select = [
@@ -99,6 +99,7 @@ python_version = "3.12"
 strict = true
 warn_unreachable = true
 files = ["modelsentry", "tests"]
+exclude = ["^tests/semgrep/"]
 
 [[tool.mypy.overrides]]
 # These ship no type information (checked gguf 0.19.0, h5py 3.16.0, yara-python 4.5.4).
@@ -106,7 +107,8 @@ module = ["gguf", "gguf.*", "h5py", "h5py.*", "yara"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
-addopts = "-ra --strict-markers --strict-config --doctest-modules"
+# tests/semgrep holds text for Semgrep to match, not importable modules.
+addopts = "-ra --strict-markers --strict-config --doctest-modules --ignore=tests/semgrep"
 testpaths = ["tests", "modelsentry"]
 xfail_strict = true
 

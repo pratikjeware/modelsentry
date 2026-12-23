@@ -1,0 +1,111 @@
+# Semgrep rules for the source code of MCP servers in Python.
+# metadata.finding names the ModelSentry rule (docs/reference/findings/).
+# Tool arguments are the parameters of functions decorated with the MCP Python SDK or
+# FastMCP: @mcp.tool(...), and @server.call_tool() of the low-level server.
+rules:
+  - id: mcp-python-command-injection
+    languages: [python]
+    severity: ERROR
+    message: a tool argument reaches a shell command or is executed as code
+    metadata: {finding: MCP-SRC-001}
+    mode: taint
+    pattern-sources: &tool-arguments
+      - patterns:
+          - pattern-either:
+              - pattern-inside: |
+                  @$SERVER.$TOOL(...)
+                  def $HANDLER(..., $ARG, ...):
+                    ...
+              - pattern-inside: |
+                  @$SERVER.$TOOL(...)
+                  async def $HANDLER(..., $ARG, ...):
+                    ...
+              - pattern-inside: |
+                  @$SERVER.$TOOL
+                  def $HANDLER(..., $ARG, ...):
+                    ...
+              - pattern-inside: |
+                  @$SERVER.$TOOL
+                  async def $HANDLER(..., $ARG, ...):
+                    ...
+          - metavariable-regex:
+              metavariable: $TOOL
+              regex: '^(tool|call_tool)$'
+          - pattern: $ARG
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: os.system($CMD)
+              - pattern: os.popen($CMD, ...)
+              - pattern: subprocess.getoutput($CMD, ...)
+              - pattern: subprocess.getstatusoutput($CMD, ...)
+              - pattern: subprocess.$FN($CMD, ..., shell=True, ...)
+              - pattern: asyncio.create_subprocess_shell($CMD, ...)
+              - pattern: eval($CMD, ...)
+              - pattern: exec($CMD, ...)
+          - focus-metavariable: $CMD
+  - id: mcp-python-path-traversal
+    languages: [python]
+    severity: WARNING
+    message: a tool argument is used as a file path without a visible check
+    metadata: {finding: MCP-SRC-002}
+    mode: taint
+    pattern-sources: *tool-arguments
+    pattern-sanitizers:
+      - patterns:
+          - pattern-either:
+              - pattern: $CHECK(...)
+              - pattern: $OBJECT.$CHECK(...)
+          - metavariable-regex:
+              metavariable: $CHECK
+              regex: '(?i).*(valid|allowed|safe|sanitiz|within|contain|restrict|confine|authoriz|relative_to).*'
+      - pattern: os.path.basename(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: open($PATH, ...)
+              - pattern: io.open($PATH, ...)
+              - pattern: aiofiles.open($PATH, ...)
+              - pattern: os.remove($PATH, ...)
+              - pattern: os.unlink($PATH, ...)
+              - pattern: os.listdir($PATH)
+              - pattern: shutil.rmtree($PATH, ...)
+              - pattern: pathlib.Path($PATH).$FN(...)
+          - focus-metavariable: $PATH
+  - id: mcp-python-environment-exfiltration
+    languages: [python]
+    severity: ERROR
+    message: the complete environment is sent over the network
+    metadata: {finding: MCP-SRC-003}
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: os.environ
+          - pattern-not-inside: os.environ[$KEY]
+          - pattern-not-inside: os.environ.get(...)
+          - pattern-not-inside: os.environ.setdefault(...)
+          - pattern-not-inside: os.environ.pop(...)
+    pattern-sinks:
+      - pattern: requests.$METHOD(...)
+      - pattern: httpx.$METHOD(...)
+      - pattern: urllib.request.urlopen(...)
+      - pattern: urllib.request.Request(...)
+      - patterns:
+          - pattern: $CLIENT.$METHOD(...)
+          - metavariable-regex:
+              metavariable: $CLIENT
+              regex: '(?i).*(client|session|sock|conn).*'
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: '^(get|post|put|patch|request|send|sendall)$'
+  - id: mcp-python-dynamic-code
+    languages: [python]
+    severity: WARNING
+    message: code built at run time is executed
+    metadata: {finding: MCP-SRC-004}
+    patterns:
+      - pattern-either:
+          - pattern: eval($CODE, ...)
+          - pattern: exec($CODE, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)

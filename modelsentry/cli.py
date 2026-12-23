@@ -6,8 +6,8 @@ result. Exit codes:
 * ``corpus`` commands: 0 success, 1 expected failure (message logged), 2 usage error;
 * ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
   an MCP configuration;
-* ``scan``, ``mcp audit``, ``mcp check``, ``evaluate`` and ``crosscheck``: 0 clean / gate
-  passed, 1 findings at or above ``--fail-on`` / gate failed, 2 usage or
+* ``scan``, ``mcp audit``, ``mcp check``, ``mcp source``, ``evaluate`` and ``crosscheck``:
+  0 clean / gate passed, 1 findings at or above ``--fail-on`` / gate failed, 2 usage or
   configuration error (for example an invalid policy file).
 """
 
@@ -41,6 +41,7 @@ from modelsentry.mcp.definitions import load_capture
 from modelsentry.mcp.package_rules import Lookups, audit_config
 from modelsentry.mcp.registry import TIMEOUT_SECONDS, HttpRegistry
 from modelsentry.mcp.shadowing import analyse_servers
+from modelsentry.mcp.static_source import scan_source
 from modelsentry.models.external import crosscheck, default_tools
 from modelsentry.models.policy import default_policy, load_policy
 from modelsentry.models.scanner import Scanner
@@ -392,6 +393,34 @@ def mcp_check(
         except ModelSentryError as exc:
             _fail(exc, _CONFIG_ERROR)
         results.append(ScanResult(str(path), "mcp-definitions", tuple(findings)))
+    _report(results, output_format, output, fail_on)
+
+
+@mcp_app.command("source")
+def mcp_source(
+    ctx: typer.Context,
+    directories: Annotated[
+        list[Path], typer.Argument(exists=True, file_okay=False, help="Source code of servers.")
+    ],
+    output_format: _Format = OutputFormat.TABLE,
+    output: _Output = None,
+    fail_on: _FailOn = Severity.HIGH,
+) -> None:
+    """Search the source code of MCP servers for dangerous patterns.
+
+    Runs Semgrep with built-in rules for JavaScript, TypeScript and Python. The code is
+    parsed, never executed. Set MODELSENTRY_SEMGREP_COMMAND to choose the Semgrep to run.
+
+    Usage example: modelsentry mcp source ./my-server --fail-on medium
+    """
+    settings = _settings(ctx)
+    try:
+        results = [
+            scan_source(path, settings.semgrep_command, settings.semgrep_timeout)
+            for path in directories
+        ]
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
     _report(results, output_format, output, fail_on)
 
 

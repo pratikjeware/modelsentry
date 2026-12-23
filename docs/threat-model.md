@@ -94,6 +94,9 @@ release when the finding catalogue is written in M7).
 - **Registry lookups** (`mcp audit --online` only) tell npm, PyPI and OSV the names and
   versions of the configured packages. Private package names are sent too. Answers are
   bounded and treated as untrusted; no package is downloaded.
+- **Source code** (`mcp source`) is parsed by Semgrep, never run. Semgrep handles hostile
+  input with the rights of the user. Data that passes through a helper function, and scripts
+  without a file extension, are not followed (ADR 0012).
 - **Reworded poisoning.** The definition rules look for known phrases in English. An
   instruction in other words or another language is not found.
 - Protecting against a malicious maintainer with write access to `main`.

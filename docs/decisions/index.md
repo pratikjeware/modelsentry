@@ -17,3 +17,4 @@ new ADR that supersedes the old one.
 | [0009](0009-mcp-description-rules.md) | Rules for poisoned MCP definitions | Accepted |
 | [0010](0010-mcp-package-checks.md) | Offline checks of MCP packages | Accepted |
 | [0011](0011-registry-lookups.md) | Registry and vulnerability lookups | Accepted |
+| [0012](0012-mcp-source-rules.md) | Searching MCP server source code with Semgrep | Accepted |

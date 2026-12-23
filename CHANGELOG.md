@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M3: `modelsentry mcp source` searches the source code of MCP servers with Semgrep for tool
+  arguments that reach a shell or a file path, environments sent over the network and code
+  built at run time (`MCP-SRC-001`..`004`, ADR 0012).
 - M3: `modelsentry mcp audit --online` looks packages up in npm, PyPI and OSV: install
   scripts, known vulnerabilities and malware, missing and very new packages
   (`MCP-PKG-003`..`006`, ADR 0011). New runtime dependency: `httpx2`.
