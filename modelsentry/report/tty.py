@@ -31,15 +31,16 @@ def findings_table(results: Sequence[ScanResult]) -> Table:
         shown = result.findings
         if not shown:
             table.add_row(
-                "[green]ok[/green]", "", result.path, f"{result.artifact_format}: no findings"
+                "[green]ok[/green]", "", Text(result.path), f"{result.artifact_format}: no findings"
             )
         for finding in shown:
             style = _STYLES[finding.severity]
             table.add_row(
                 f"[{style}]{finding.severity}[/{style}]",
                 finding.rule_id,
-                str(finding.location),
-                finding.message,
+                # Text: both quote the scanned file, which must not be read as rich markup.
+                Text(str(finding.location)),
+                Text(finding.message),
             )
     return table
 
