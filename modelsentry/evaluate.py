@@ -8,9 +8,8 @@ produce a passing score. Each artifact is then scanned and compared with its
   expected severity;
 * a benign sample is a **false positive** when it has any high or critical finding.
 
-The gate for a milestone passes when every in-scope malicious sample is detected
-and no benign sample (of any format) is a false positive. M1's scope is the
-pickle-carrying formats; Keras, GGUF and safetensors join in M2.
+The gate passes when every in-scope malicious sample is detected and no benign sample
+(of any format) is a false positive. Since M2 every corpus format is in scope.
 """
 
 from collections.abc import Iterable
@@ -22,10 +21,13 @@ from modelsentry.corpus.samples import ArtifactFormat, Label
 from modelsentry.findings import ScanResult, Severity
 from modelsentry.models.scanner import Scanner
 
-M1_FORMATS = frozenset(
+ALL_FORMATS = frozenset(ArtifactFormat)
+"""Every corpus format; the default evaluation scope."""
+
+PICKLE_FORMATS = frozenset(
     {ArtifactFormat.PICKLE, ArtifactFormat.TORCH_ZIP, ArtifactFormat.JOBLIB, ArtifactFormat.NUMPY}
 )
-"""Formats whose malicious samples must all be detected from M1 on."""
+"""Formats that carry pickles, the ones the external scanners support (crosscheck)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +116,7 @@ class Evaluation:
 
 
 def evaluate_corpus(
-    corpus_dir: Path, scanner: Scanner, scope: Iterable[ArtifactFormat] = M1_FORMATS
+    corpus_dir: Path, scanner: Scanner, scope: Iterable[ArtifactFormat] = ALL_FORMATS
 ) -> Evaluation:
     """Verify, scan and score a generated corpus.
 

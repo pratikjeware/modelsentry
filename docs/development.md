@@ -69,6 +69,8 @@ Doctests in `modelsentry/` run as part of `pytest`.
 The built-in policy is `modelsentry/models/policies/pickle.yaml` (format in
 [Configuration](configuration.md#pickle-policy)).
 
+The deny list also classifies callables named in Keras configurations.
+
 1. **Deny** an entry when loading it can run code, touch the filesystem or network,
    or load another serialised object. Cite the reason in a YAML comment.
 2. **Allow** only plain data types and reconstruction helpers whose behaviour is
@@ -89,6 +91,44 @@ The built-in policy is `modelsentry/models/policies/pickle.yaml` (format in
    page to the `Findings` section of `mkdocs.yml` (a test checks this; the
    pre-commit hook and CI check that the pages are current).
 
+## Adding a YARA rule
+
+1. Add the rule to a file in `modelsentry/yara/rules/` (or add a new `.yar` file; every
+   file there is loaded and shipped in the wheel). The metadata `description` and
+   `severity` (`info` to `critical`) are mandatory. Compiler warnings are errors.
+2. Match the **whole construct**, not a word: tokenizer vocabularies contain words such as
+   `subprocess`. Bound every repetition (`{0,200}`, never `*`).
+3. Add a positive and a negative case to `tests/test_yara.py`. A test fails when a rule
+   has no positive or no negative case.
+4. Run `evaluate`: a rule of severity high or critical that hits a benign sample fails
+   the detection gate.
+
+## Regenerating the name and template lists
+
+`modelsentry/models/policies/chat_templates.yaml` holds hashes of the chat templates in
+llama.cpp. To update it, clone llama.cpp, set `source:` to the new commit and replace the
+`templates:` block with the output of:
+
+```bash
+uv run python - path/to/llama.cpp/models/templates <<'PY'
+import sys
+from pathlib import Path
+from modelsentry.models.template_library import template_hash
+
+for path in sorted(Path(sys.argv[1]).glob("*.jinja"), key=lambda p: p.name):
+    print(f"  {path.stem}: {template_hash(path.read_text())}")
+PY
+```
+
+Scan the new templates first (`scan_template` must report nothing but `MS-TPL-004`), so
+that a hash is never added for a template the analyzer objects to.
+
+`modelsentry/models/policies/keras.yaml` lists class names from the public API of Keras
+and tf-keras. Its header names the source files and commits. After a Keras release,
+add the new exports of `keras/api/*/__init__.py` and compare `non_modeling_functions` with
+`NON_MODELING_APIS` in `keras/src/saving/serialization_lib.py`. A missing class only costs
+a medium `MS-KER-003` finding.
+
 ## Project layout
 
 ```text
@@ -97,8 +137,10 @@ modelsentry/            package
   findings.py rules.py  finding model and catalogue (M1)
   evaluate.py           corpus scoring (M1)
   corpus/               safe corpus generator (M0)
-  models/               model scanner: sniffing, streams, pickle walker, policy (M1)
-    policies/pickle.yaml  built-in allow/deny policy
+  models/               model scanner: sniffing, streams, pickle walker, policy (M1);
+                        Keras, GGUF, Jinja, ONNX, safetensors analyzers (M2)
+    policies/           pickle allow/deny lists, Keras names, known chat templates
+  yara/                 YARA engine and built-in rules (M2)
   report/               table, JSON and Markdown reports (M1)
 rules/semgrep/          project Semgrep rules + rule tests
 tests/                  pytest suite (+ recording unpickler harness)

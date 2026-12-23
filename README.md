@@ -10,12 +10,13 @@
 
 ## Status
 
-**Milestones M0 (safe corpus and CI) and M1 (pickle scanner) are complete.**
-`modelsentry scan` finds code execution hidden in raw pickles, PyTorch checkpoints,
-joblib files and NumPy arrays **without loading them**, and is measured in CI against
-a generated, labelled corpus of 71 defanged malicious and 51 benign artifacts. Full
+**Milestones M0 (safe corpus and CI), M1 (pickle scanner) and M2 (other model formats
+and YARA) are complete.** `modelsentry scan` finds code execution and unsafe file access
+hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
+files **without loading them**, and is measured in CI against a generated, labelled
+corpus of 79 defanged malicious and 56 benign artifacts. Full
 documentation lives in [`docs/`](docs/index.md) (MkDocs); milestone reports are in
-[`docs/milestones/`](docs/milestones/M1.md).
+[`docs/milestones/`](docs/milestones/M2.md).
 
 ### Quickstart
 
@@ -36,30 +37,40 @@ uv run modelsentry evaluate --dir corpus/generated  # recall / false positives o
   resolves `STACK_GLOBAL`, follows `getattr`/`__import__` chains, scans nested
   pickles and skips joblib array data by size. Table or JSON output, `--fail-on`
   exit gate.
+- Keras `.keras`/`.h5`: Lambda bytecode, dangerous callables, custom objects and links to
+  other files. ONNX: external data paths that escape the model directory, custom operator
+  domains. safetensors: header bounds and consistency.
+- GGUF chat templates: template injection found on the Jinja syntax tree, including names
+  assembled from pieces. Templates are never rendered.
+- Six built-in YARA rules as a second opinion on every scanned stream.
 - YAML allow/deny policy (`--policy`) with deny-wins matching across Python 2
   aliases and dotted-name traversal; unknown imports are medium findings.
-- [Finding catalogue](docs/reference/findings/index.md) (`MS-PKL-*`, `MS-FMT-*`,
-  `MS-SCAN-*`), resource limits that fail closed, `modelsentry rules list | docs`.
+- [Finding catalogue](docs/reference/findings/index.md) (`MS-PKL-*`, `MS-KER-*`,
+  `MS-TPL-*`, `MS-ONNX-*`, `MS-ST-*`, `MS-YAR-*`, `MS-FMT-*`, `MS-SCAN-*`), resource limits that fail closed, `modelsentry rules list | docs`.
 - `modelsentry evaluate` (recall and false positives against `labels.csv`, a CI gate)
   and `modelsentry crosscheck` (agreement with picklescan, modelscan and fickling).
 - `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
-  PyTorch zip, joblib, NumPy, Keras (`.keras`, `.h5`), GGUF and safetensors samples.
+  PyTorch zip, joblib, NumPy, Keras (`.keras`, `.h5`), GGUF, safetensors and ONNX
+  samples.
 - Safety gates: no code path loads, unpickles or renders scanned input (AST test +
   Semgrep rules); payloads are canaries only; the corpus is never committed.
 
 ### Results
 
-| Metric | Value (M1) |
+| Metric | Value (M2) |
 |---|---|
-| Malicious recall, pickle-carrying formats | **100%** (56/56) |
-| Benign with high/critical findings | **0/51** corpus, **0/5** real Hugging Face checkpoints |
-| Cross-check (malicious flagged of 56) | ModelSentry 56, picklescan 52, modelscan 52, fickling 50 ([report](docs/reference/crosscheck.md)) |
-| Scan time, 512 MiB pickle | 0.74 s |
-| Tests / coverage | 811 tests, 99.85% line+branch (100% on `modelsentry/models/`) |
+| Malicious recall, all corpus formats | **100%** (79/79) |
+| Benign with high/critical findings | **0/56** corpus, **0/5** real Hugging Face checkpoints (M1) |
+| Findings on 88 published chat templates | **0** |
+| Cross-check (malicious pickle files flagged of 56, M1) | ModelSentry 56, picklescan 52, modelscan 52, fickling 50 ([report](docs/reference/crosscheck.md)) |
+| Scan time, 512 MiB pickle | 1.35 s with YARA (Linux container) |
+| Tests / coverage | 1,104 tests, 99.90% line+branch (100% on `modelsentry/models/`) |
 
 ### Limitations
 
-- Keras, GGUF, safetensors and ONNX are detected but not analysed until M2.
+- TensorFlow SavedModel is not analysed; such files are reported as `MS-FMT-001`.
+- ONNX external data that leaves the model directory through a symbolic link is not
+  detected, and the wording of chat templates is not judged.
 - LZ4-compressed joblib is reported, not decompressed. Structured-dtype joblib arrays
   are reported as malformed (medium).
 - Classes outside the allow list (e.g. scikit-learn estimators) are medium findings;
@@ -157,9 +168,9 @@ This builds directly on your 3CX supply-chain research, YARA and malware-analysi
 | Pickle analysis | stdlib `pickletools` (opcode-level, **never** `pickle.load`), **fickling** (Trail of Bits) | Opcode walk finds `GLOBAL`/`STACK_GLOBAL` imports + `REDUCE` |
 | Cross-check scanners | **modelscan** (Protect AI), **picklescan** | Compare results, report disagreements |
 | Keras / H5 | `h5py` (read attrs/config only), `zipfile` for `.keras` | Parse `config.json`, flag `Lambda`, custom objects |
-| GGUF | `gguf` Python package (from llama.cpp) for metadata parsing | Extract `tokenizer.chat_template` |
+| GGUF | Own streaming metadata parser (ADR 0006); the `gguf` package only verifies it in tests | Extract `tokenizer.chat_template` |
 | Template analysis | `jinja2` **parser/AST only** (`Environment().parse`) — never render | Flag attribute access to dunder (`__class__`, `__globals__`, `__subclasses__`), `cycler`, `joiner`, `os`, `popen` |
-| ONNX | `onnx` (load graph proto without running), check custom ops / external data paths | |
+| ONNX | Own protobuf walker (ADR 0006), check custom ops / external data paths | `onnx` is a test dependency only |
 | Safetensors | Parse 8-byte header length + JSON header manually | Bounds/overlap/dtype checks |
 | Signatures | **YARA** + `yara-python` | |
 | MCP client | Official **MCP Python SDK** (`mcp`) | stdio + Streamable HTTP transports |
@@ -195,13 +206,15 @@ modelsentry/
 │   │   ├── streams.py             # bounded and streaming-zlib readers (M1)
 │   │   ├── pickle_scan.py         # symbolic opcode walker (M1)
 │   │   ├── policy.py              # allow/deny classification (M1)
-│   │   ├── policies/pickle.yaml   # built-in allow/deny lists (M1)
+│   │   ├── policies/              # pickle allow/deny lists (M1), Keras names, known chat templates (M2)
 │   │   ├── limits.py              # resource limits (M1)
-│   │   ├── keras_scan.py
-│   │   ├── gguf_scan.py
-│   │   ├── jinja_scan.py
-│   │   ├── onnx_scan.py
-│   │   ├── safetensors_scan.py
+│   │   ├── keras_scan.py          # Keras configs and HDF5 (M2)
+│   │   ├── keras_policy.py        # loads policies/keras.yaml (M2)
+│   │   ├── gguf_scan.py           # streaming GGUF metadata parser (M2)
+│   │   ├── jinja_scan.py          # chat template syntax tree analysis (M2)
+│   │   ├── template_library.py    # hashes of published templates (M2)
+│   │   ├── onnx_scan.py           # protobuf walker (M2)
+│   │   ├── safetensors_scan.py    # header validation (M2)
 │   │   └── external.py            # modelscan / fickling / picklescan wrappers
 │   ├── mcp/
 │   │   ├── config_parse.py        # claude_desktop_config.json, .mcp.json, cursor mcp.json
@@ -215,7 +228,13 @@ modelsentry/
 │   │   └── pins.py                # rug-pull detection
 │   ├── corpus/                    # safe corpus generator (M0): pickle assembler, format writers, catalogue
 │   ├── yara/
-│   │   └── engine.py
+│   │   ├── engine.py              # compile and match (M2)
+│   │   └── rules/                 # shipped in the wheel (ADR 0007)
+│   │       ├── pickle_malicious.yar
+│   │       ├── gguf_template_ssti.yar
+│   │       ├── keras_code.yar
+│   │       ├── embedded_shell.yar
+│   │       └── mcp_poisoning.yar  # planned (M3)
 │   └── report/
 │       ├── tty.py
 │       ├── json_out.py
@@ -223,10 +242,6 @@ modelsentry/
 │       ├── markdown.py
 │       └── cyclonedx.py
 ├── rules/
-│   ├── yara/
-│   │   ├── pickle_malicious.yar
-│   │   ├── gguf_template_ssti.yar
-│   │   └── mcp_poisoning.yar
 │   └── semgrep/
 │       ├── mcp-node.yaml
 │       └── mcp-python.yaml
@@ -281,12 +296,12 @@ rule Pickle_Dangerous_Import_OS_System
     $proto at 0 and (any of ($g*) or ($s1 and $s2))
 }
 ```
-> YARA is a fast first pass; the opcode walker is the source of truth (handles STACK_GLOBAL obfuscation).
+> YARA is a second opinion; the opcode walker is the source of truth (handles STACK_GLOBAL obfuscation). The shipped rules match complete imports instead of single words, so that tokenizer vocabularies do not trigger them (ADR 0007).
 
 ### 6.3 GGUF chat-template checks
 - Parse metadata; extract `tokenizer.chat_template` (and any `tokenizer.chat_template.*` variants).
 - Parse with Jinja2 into an AST **without rendering**; walk nodes: flag `Getattr`/`Getitem` with names starting `__`, calls to `cycler`, `joiner`, `namespace` combined with dunder access, `lipsum`, `self`, `config`, `request`, string concat building dunder names.
-- Compare template against a library of known-good templates (hash + normalised diff); unknown templates → informational.
+- Compare template against a library of known-good templates (hash of the normalised text, ADR 0006); unknown templates → informational.
 
 ### 6.4 MCP tool-description poisoning heuristics
 | ID | Signal |
@@ -342,11 +357,11 @@ rule Pickle_Dangerous_Import_OS_System
 ---
 
 ### M2 — Other Model Formats + YARA (Week 4)
-- [ ] Keras/H5 Lambda + custom-object detection.
-- [ ] GGUF metadata + Jinja AST analysis.
-- [ ] ONNX graph checks (custom domains, external data path traversal like `../../`).
-- [ ] Safetensors header validation.
-- [ ] YARA engine + initial ruleset; rule tests (positive/negative samples).
+- [x] Keras/H5 Lambda + custom-object detection.
+- [x] GGUF metadata + Jinja AST analysis.
+- [x] ONNX graph checks (custom domains, external data path traversal like `../../`).
+- [x] Safetensors header validation.
+- [x] YARA engine + initial ruleset; rule tests (positive/negative samples). Implementation: `modelsentry/models/`, `modelsentry/yara/` (ADR 0006, ADR 0007); report in `docs/milestones/M2.md`.
 
 **Acceptance:** all corpus formats covered; YARA rules tested in CI.
 

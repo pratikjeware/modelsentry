@@ -4,7 +4,7 @@
 
 **Default severity:** medium
 
-A zip, tar, gzip, zlib, bz2, xz or `.npy` container is corrupt, so the pickle inside could not be fully extracted.
+A container (zip, tar, gzip, zlib, bz2, xz, `.npy`, HDF5, GGUF or ONNX) or a Keras configuration is corrupt, so its contents could not be fully analysed.
 
 ## Description
 

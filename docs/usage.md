@@ -21,12 +21,20 @@ All commands support `--help`. Logs go to **stderr**, command output to **stdout
 
 Scans model files statically. Nothing is loaded, unpickled or executed: pickle
 streams are decoded opcode by opcode and every import they would perform is checked
-against the policy. Directories are walked recursively (symlinks are skipped).
+against the policy. The other formats are parsed as plain data. Directories are walked recursively (symlinks are skipped).
 
-Supported in M1: raw pickles (any protocol, several back to back), PyTorch zip and
-legacy (tar or concatenated pickles) checkpoints, joblib files (plain, zlib, gzip,
-bz2, xz), NumPy `.npy` and `.npz`. Other formats are listed with an informational
-`MS-FMT-001` finding until their analyzers land (M2).
+| Format | What is looked for |
+|---|---|
+| Raw pickles (any protocol, several back to back), PyTorch zip and legacy checkpoints, joblib (plain, zlib, gzip, bz2, xz), NumPy `.npy` and `.npz` | Dangerous and unknown imports (`MS-PKL-*`) |
+| Keras `.keras` and `.h5` | Lambda bytecode, dangerous callables, custom objects, references to other files (`MS-KER-*`) |
+| GGUF | Template injection in chat templates, which are parsed and never rendered (`MS-TPL-*`) |
+| ONNX | External data outside the model directory, custom operator domains (`MS-ONNX-*`) |
+| safetensors | Lengths and offsets outside the file, inconsistent headers (`MS-ST-*`) |
+| All of the above | Built-in YARA rules (`MS-YAR-001`) |
+
+Any other file gets an informational `MS-FMT-001` finding, so it never looks as if it
+had been checked. YARA is a second opinion: a malicious file often has one finding from
+the analyzer and one from a rule.
 
 | Option | Default | Effect |
 |---|---|---|
@@ -42,9 +50,13 @@ $ uv run modelsentry scan corpus/generated/malicious/pickle/MAL-PKL-001_os-syste
 ┡━━━━━━━━━━╇━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
 │ critical │ MS-PKL-001 │ corpus/.../MAL-PKL-001_os-system-…@0   │ imports os.system (called by     │
 │          │            │                                        │ REDUCE)                          │
+│ critical │ MS-YAR-001 │ corpus/.../MAL-PKL-001_os-system-…@0   │ matches YARA rule Pickle_        │
+│          │            │                                        │ Command_Execution: pickle        │
+│          │            │                                        │ imports a function that runs a   │
+│          │            │                                        │ system command                   │
 │ ok       │            │ model.pt                               │ torch-zip: no findings           │
 └──────────┴────────────┴────────────────────────────────────────┴──────────────────────────────────┘
-WARNING modelsentry.cli: 1 finding(s) at or above high
+WARNING modelsentry.cli: 2 finding(s) at or above high
 $ echo $?
 1
 ```
@@ -53,7 +65,7 @@ A location reads `path:member@offset`: the zip/tar member (nested members joined
 ` > `) and the byte offset of the opcode inside the decoded stream. Every rule is
 described in the [finding catalogue](reference/findings/index.md).
 
-The JSON report (`--format json`) has this shape:
+The JSON report (`--format json`) has this shape (shortened to one finding):
 
 ```json
 {
@@ -91,8 +103,8 @@ The JSON report (`--format json`) has this shape:
 ## `modelsentry evaluate`
 
 Verifies a generated corpus (hashes, sizes, paths), scans every artifact and scores
-the result against `labels.csv`: recall over in-scope malicious samples (pickle,
-torch-zip, joblib, numpy in M1) and the number of benign samples with a high or
+the result against `labels.csv`: recall over the malicious samples of every format and
+the number of benign samples with a high or
 critical finding. Exit code 1 if the gate (100% recall, no high/critical on benign)
 fails; each miss and false positive is logged by sample ID.
 
@@ -105,9 +117,9 @@ $ uv run modelsentry evaluate --dir corpus/generated
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┓
 ┃ Metric                             ┃  Value ┃
 ┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━┩
-│ In-scope malicious detected        │  56/56 │
+│ In-scope malicious detected        │  79/79 │
 │ Recall                             │ 100.0% │
-│ Benign with high/critical findings │   0/51 │
+│ Benign with high/critical findings │   0/56 │
 │ High/critical false-positive rate  │   0.0% │
 │ Gate                               │   PASS │
 └────────────────────────────────────┴────────┘
@@ -155,14 +167,14 @@ Generates every corpus artifact and `labels.csv`. Nothing is downloaded or execu
 ```console
 $ uv run modelsentry corpus build --out corpus/generated
 INFO modelsentry.corpus.build: corpus built
-      Built 122 artifacts in corpus/generated
+      Built 135 artifacts in corpus/generated
 ┏━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━┓
 ┃ Label     ┃ Format      ┃ Artifacts ┃
 ┡━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━┩
 │ benign    │ gguf        │         6 │
 │ ...       │ ...         │       ... │
-│ malicious │ total       │        71 │
-│ benign    │ total       │        51 │
+│ malicious │ total       │        79 │
+│ benign    │ total       │        56 │
 └───────────┴─────────────┴───────────┘
 ```
 
@@ -222,7 +234,7 @@ $ uv run modelsentry corpus catalogue --output docs/reference/corpus.md
 | `sha256` | Hex SHA-256 of the file. |
 | `size_bytes` | File size. |
 | `label` | `malicious` or `benign`. |
-| `format` | `pickle`, `torch-zip`, `joblib`, `numpy`, `keras`, `keras-h5`, `gguf`, `safetensors`. |
+| `format` | `pickle`, `torch-zip`, `joblib`, `numpy`, `keras`, `keras-h5`, `gguf`, `safetensors`, `onnx`. |
 | `technique` | Attack technique or benign pattern, e.g. `dangerous-global/memo-stack-global-p4`. |
 | `expected_severity` | Minimum severity a correct scanner must report (`none` for benign). |
 | `description` | One-sentence description. |

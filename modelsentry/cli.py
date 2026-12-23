@@ -29,7 +29,7 @@ from modelsentry.corpus.build import (
 )
 from modelsentry.corpus.catalogue import all_samples
 from modelsentry.errors import ModelSentryError
-from modelsentry.evaluate import M1_FORMATS, Evaluation, evaluate_corpus
+from modelsentry.evaluate import PICKLE_FORMATS, Evaluation, evaluate_corpus
 from modelsentry.findings import ScanResult, Severity
 from modelsentry.log import configure_logging
 from modelsentry.models.external import crosscheck, default_tools
@@ -192,9 +192,11 @@ def scan(
         Severity, typer.Option(help="Exit with code 1 if any finding is at least this severe.")
     ] = Severity.HIGH,
 ) -> None:
-    """Scan model files for code execution (pickle, PyTorch, joblib, NumPy).
+    """Scan model files for code execution and unsafe references.
 
-    Files are analysed statically: nothing is loaded, unpickled or executed.
+    Supports pickle, PyTorch, joblib, NumPy, Keras (.keras, .h5), GGUF, ONNX and
+    safetensors. Files are analysed statically: nothing is loaded, unpickled,
+    rendered or executed.
     Directories are scanned recursively.
 
     Usage example: modelsentry scan model.pt --fail-on high --format json --output report.json
@@ -221,18 +223,18 @@ def evaluate(
         typer.Option("--dir", help="Corpus directory. Default: MODELSENTRY_CORPUS_DIR."),
     ] = None,
 ) -> None:
-    """Score the scanner against the labelled corpus (M1 gate).
+    """Score the scanner against the labelled corpus.
 
-    Passes (exit 0) when every malicious pickle, PyTorch, joblib and NumPy sample is
-    detected at its expected severity and no benign sample has a high or critical
-    finding. Missed samples and false positives are listed.
+    Passes (exit 0) when every malicious sample is detected at its expected severity and
+    no benign sample has a high or critical finding. Missed samples and false positives
+    are listed.
 
     Usage example: modelsentry evaluate --dir corpus/generated
     """
     corpus_dir = directory or _settings(ctx).corpus_dir
     scanner = _scanner(ctx)
     try:
-        evaluation = evaluate_corpus(corpus_dir, scanner, M1_FORMATS)
+        evaluation = evaluate_corpus(corpus_dir, scanner)
     except ModelSentryError as exc:
         _fail(exc, _CONFIG_ERROR)
     _report_evaluation(evaluation)
@@ -287,10 +289,10 @@ def _crosscheck_inputs(
     labels: dict[str, str] = {}
     if corpus is not None:
         try:
-            evaluation = evaluate_corpus(corpus, scanner, M1_FORMATS)
+            evaluation = evaluate_corpus(corpus, scanner, PICKLE_FORMATS)
         except ModelSentryError as exc:
             _fail(exc, _CONFIG_ERROR)
-        selected = [o for o in evaluation.outcomes if o.artifact_format in M1_FORMATS]
+        selected = [o for o in evaluation.outcomes if o.artifact_format in PICKLE_FORMATS]
         labels = {o.result.path: str(o.label) for o in selected}
         return [o.result for o in selected], labels
     results = scanner.scan_paths(paths)

@@ -176,12 +176,23 @@ class StreamContext:
         return StreamContext(self.path, chain, self.policy, self.limits, self.depth + 1)
 
     def finding(
-        self, rule: Rule, message: str, offset: int | None = None, **evidence: str
+        self,
+        rule: Rule,
+        message: str,
+        offset: int | None = None,
+        *,
+        severity: Severity | None = None,
+        evidence: dict[str, str] | None = None,
+        **details: str,
     ) -> Finding:
-        """Build a finding located in this stream at ``offset``."""
-        return Finding(
-            rule.rule_id, rule.severity, message, Location(self.path, self.member, offset), evidence
-        )
+        """Build a finding located in this stream at ``offset``.
+
+        ``severity`` overrides the rule's default for this occurrence. Evidence can be
+        given as keywords or, for computed keys, as a mapping.
+        """
+        location = Location(self.path, self.member, offset)
+        combined = {**(evidence or {}), **details}
+        return Finding(rule.rule_id, severity or rule.severity, message, location, combined)
 
 
 @dataclass

@@ -8,7 +8,7 @@ reference page ``docs/reference/corpus.md`` lists every entry.
 from dataclasses import replace
 from functools import cache, partial
 
-from modelsentry.corpus import containers, keras, pickles, safetensors, templates
+from modelsentry.corpus import containers, keras, onnx, pickles, safetensors, templates
 from modelsentry.corpus.containers import TensorSpec
 from modelsentry.corpus.gguf import GGUFValue, gguf_file
 from modelsentry.corpus.payloads import PAYLOADS, PAYLOADS_BY_SLUG, Payload
@@ -201,6 +201,33 @@ def _malicious_other_formats() -> list[Sample]:
             "Keras 3 model with a Lambda layer carrying marshalled canary bytecode.",
             partial(keras.keras3_model, (8,), with_lambda=True),
         ),
+        Sample(
+            "",
+            "os-system-reference",
+            _FMT.KERAS,
+            "keras-callable-reference",
+            Severity.CRITICAL,
+            "Keras 3 model whose configuration names os.system as a layer function.",
+            keras.keras3_os_system,
+        ),
+        Sample(
+            "",
+            "get-file-reference",
+            _FMT.KERAS,
+            "keras-callable-reference",
+            high,
+            "Keras 3 model whose configuration calls keras.utils.get_file.",
+            keras.keras3_get_file,
+        ),
+        Sample(
+            "",
+            "external-weights",
+            _FMT.KERAS,
+            "hdf5-external-file",
+            high,
+            "Keras 3 model whose weights dataset uses external storage outside the model.",
+            keras.keras3_external_weights,
+        ),
     ]
     h5_samples = [
         Sample(
@@ -211,6 +238,15 @@ def _malicious_other_formats() -> list[Sample]:
             high,
             "Legacy HDF5 Keras model with a Lambda layer carrying canary bytecode.",
             partial(keras.legacy_h5_model, (8,), with_lambda=True),
+        ),
+        Sample(
+            "",
+            "external-link",
+            _FMT.KERAS_H5,
+            "hdf5-external-file",
+            high,
+            "HDF5 weights file with an external link into another file.",
+            keras.legacy_h5_external_link,
         ),
     ]
     gguf_samples = [
@@ -253,7 +289,35 @@ def _malicious_other_formats() -> list[Sample]:
         + _number(h5_samples, "MAL-H5")
         + _number(gguf_samples, "MAL-GGUF")
         + _number(st_samples, "MAL-ST")
+        + _number(_malicious_onnx(), "MAL-ONNX")
     )
+
+
+def _malicious_onnx() -> list[Sample]:
+    samples = [
+        Sample(
+            "",
+            name,
+            _FMT.ONNX,
+            f"external-data-traversal/{name}",
+            Severity.HIGH,
+            description,
+            partial(onnx.onnx_model, variant),
+        )
+        for name, (variant, description) in onnx.TRAVERSAL_VARIANTS.items()
+    ]
+    samples.append(
+        Sample(
+            "",
+            "custom-domain",
+            _FMT.ONNX,
+            "custom-operator-domain",
+            Severity.MEDIUM,
+            "ONNX model that needs an unknown native operator library.",
+            partial(onnx.onnx_model, onnx.CUSTOM_DOMAIN),
+        )
+    )
+    return samples
 
 
 def _gguf_with_template(template: str | None, name: str, named: str | None = None) -> bytes:
@@ -378,6 +442,29 @@ def _benign_other_formats() -> list[Sample]:
         )
         for units in ((8,), (16, 8), (32, 16, 4))
     ]
+    keras_samples.append(
+        Sample(
+            "",
+            "custom-layer",
+            _FMT.KERAS,
+            "custom-object",
+            none,
+            "Keras 3 model that needs a user-registered layer (a medium finding is correct).",
+            keras.keras3_custom_layer,
+        )
+    )
+    onnx_samples = [
+        Sample(
+            "",
+            name,
+            _FMT.ONNX,
+            "safe-graph",
+            none,
+            description,
+            partial(onnx.onnx_model, variant),
+        )
+        for name, (variant, description) in onnx.BENIGN_VARIANTS.items()
+    ]
     h5_samples = [
         Sample(
             "",
@@ -418,6 +505,7 @@ def _benign_other_formats() -> list[Sample]:
         + _number(h5_samples, "BEN-H5")
         + _number(gguf_samples, "BEN-GGUF")
         + _number(_benign_safetensors(), "BEN-ST")
+        + _number(onnx_samples, "BEN-ONNX")
     )
 
 

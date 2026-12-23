@@ -2,16 +2,16 @@
 
 ModelSentry is a command-line scanner and CI gate for the AI supply chain. It will
 find code execution hidden in model files (pickle, PyTorch, joblib, NumPy, Keras,
-GGUF chat templates) and poisoned tool descriptions, shadowing and rug pulls in MCP
+GGUF chat templates, ONNX) and poisoned tool descriptions, shadowing and rug pulls in MCP
 servers, without ever loading or running the artifact it inspects.
 
-!!! info "Project status: milestone M1 complete"
+!!! info "Project status: milestone M2 complete"
     M0 delivered the foundations: the project scaffold, every CI quality gate and a
-    **safe, labelled sample corpus** of 71 malicious (defanged) and 51 benign
-    artifacts. M1 adds the **pickle scanner** (`modelsentry scan`) for raw pickles,
-    PyTorch, joblib and NumPy files: it detects all 56 in-scope malicious samples
-    with no high or critical finding on any benign one. Keras, GGUF and safetensors
-    analysis follows in M2; see the [roadmap](https://github.com/pratikjeware/modelsentry#7-milestone-based-implementation-plan).
+    **safe, labelled sample corpus**, now 79 malicious (defanged) and 56 benign
+    artifacts. M1 added the **pickle scanner** (`modelsentry scan`) for raw pickles,
+    PyTorch, joblib and NumPy files. M2 adds **Keras, GGUF, ONNX and safetensors**
+    analysis and **YARA rules**: all 79 malicious samples are detected, with no high or
+    critical finding on any benign one. MCP server scanning follows in M3; see the [roadmap](https://github.com/pratikjeware/modelsentry#7-milestone-based-implementation-plan).
 
 ## Where to start
 

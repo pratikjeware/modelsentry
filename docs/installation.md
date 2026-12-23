@@ -7,7 +7,7 @@
 | Python | 3.12 (`>=3.12,<3.13`) | `uv` can install it for you. |
 | [uv](https://docs.astral.sh/uv/) | 0.11.x | Manages the virtualenv and the locked dependencies (`uv.lock`). |
 | git | any recent | |
-| Docker | not needed for M0 | Required from M4 (behavioural sandbox). |
+| Docker | not needed yet | Required from M4 (behavioural sandbox). |
 
 ## Install from source
 
@@ -31,8 +31,9 @@ To install only the runtime dependencies (no dev tools): `uv sync --no-dev`.
 ### Linux
 
 Wheels exist for every dependency on x86_64 and aarch64 glibc systems; no compiler
-is needed. On Alpine (musl) `h5py` may need to build from source: install
-`hdf5-dev` first or use a glibc-based image.
+is needed; `yara-python` bundles libyara, so YARA itself does not have to be
+installed. On Alpine (musl) `h5py` or `yara-python` may need to build from source: install
+`hdf5-dev` and a C compiler first or use a glibc-based image.
 
 ### macOS
 

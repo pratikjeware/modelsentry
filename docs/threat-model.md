@@ -1,6 +1,6 @@
 # Threat model
 
-Scope: ModelSentry as of M1 (corpus generator, model scanner, CLI and CI) plus the assumptions every
+Scope: ModelSentry as of M2 (corpus generator, model scanner, CLI and CI) plus the assumptions every
 later milestone inherits. The model is revisited at each milestone.
 
 ## Assets
@@ -29,6 +29,8 @@ later milestone inherits. The model is revisited at each milestone.
 | Corpus contents | Generated malicious samples | Defanged payloads only; generator never loads/executes; files not committed; CI test proves no canary file appears and only `127.0.0.1:9` URLs exist. |
 | Dependencies | `uv.lock`, GitHub Actions | Locked versions, `pip-audit` in CI, actions pinned to commit SHAs, gitleaks binary checksum-verified. |
 | `scan` input (M1) | Any file or directory a user points at: hostile pickles, archives, compressed streams | Never loaded or unpickled (AST test + Semgrep); `pickletools.genops` decoding only; per-stream byte cap applied after decompression (decompression bombs); caps on opcodes, archive members, concatenated streams and nesting depth, each reported as a **high** finding rather than silently truncated; symlinks are never followed; corrupt containers become findings, not crashes. |
+| `scan` input (M2) | Keras zips and HDF5, GGUF, ONNX, safetensors files | Own parsers read as streams and never allocate from an untrusted length (ADR 0006); chat templates are parsed, never rendered; ONNX external data files and HDF5 external links are reported, never opened; HDF5 datasets are not read; size, depth and count limits as above; corrupted copies of every sample are part of the test suite. |
+| YARA rules (M2) | Any scanned byte | Built-in rules only, `include` disabled, warnings are errors, bounded window, 30 s timeout reported as a high finding (ADR 0007). |
 | Policy file (M1) | `--policy`, `MODELSENTRY_PICKLE_POLICY` | `yaml.safe_load` only, 1 MiB cap, strict schema; deny wins over allow, so a policy cannot accidentally allow a denied global through another spelling. |
 | External scanners (M1) | `crosscheck` | Separate processes, argv list without a shell, timeout, temporary output directory; commands come from typed settings; versions pinned through `uvx`; not part of CI. |
 | Source code | PRs | ruff, mypy strict, bandit, Semgrep `p/python` + project rules, gitleaks, tests (A.4). |
@@ -44,6 +46,8 @@ later milestone inherits. The model is revisited at each milestone.
 | **D**enial of service | Huge `labels.csv` or artifact; a zip/gzip bomb or a billion-opcode pickle given to `scan` | 1 MiB / 16 MiB caps before reading; `ScanLimits` on bytes, opcodes, members, streams and depth, each surfaced as `MS-SCAN-001`. |
 | **S**poofing (M1) | A malicious pickle hiding its import: `STACK_GLOBAL` with memoised strings, `getattr(__import__('os'), 'system')`, a Python 2 alias, `posixpath` + `os.system` | Symbolic stack and memo, dynamic import resolution, every alias and traversal spelling checked against the deny list; non-constant imports are high (`MS-PKL-003`). |
 | **T**ampering (M1) | Payload hidden in a place a naive walker skips: nested pickle bytes, joblib array data, a second concatenated stream, an `.npy` member | Embedded pickles scanned recursively; joblib arrays skipped only by their computed size; all streams scanned; every container member considered. |
+| **S**poofing (M2) | A file that is valid in two formats, or a template that assembles `__globals__` from pieces | Every format a file of unknown type matches is analysed; constant strings in templates are folded, undeterminable attribute names are reported. |
+| **I**nformation disclosure (M2) | A model that makes the loader read other files: ONNX external data, HDF5 external links, a Keras vocabulary path | `MS-ONNX-001`, `MS-KER-004`. |
 | **E**levation of privilege | Executing a sample via `pickle.load`, `torch.load`, template render | Banned by AST test and Semgrep rules; malicious samples are defanged anyway. |
 
 ## MITRE ATLAS mapping
@@ -55,7 +59,7 @@ against `dist/ATLAS.yaml` in [mitre-atlas/atlas-data](https://github.com/mitre-a
 (that file is marked deprecated upstream, so re-check against the current data
 release when the finding catalogue is written in M7).
 
-## Residual risks (M1)
+## Residual risks (M2)
 
 - **Allow-listed gadgets.** A global on the allow list that can be abused (for
   example a class whose `__setstate__` does more than its name suggests) is not
@@ -64,9 +68,19 @@ release when the finding catalogue is written in M7).
 - **Unknown classes are medium, not high.** Custom classes (scikit-learn estimators,
   user models) are reported as `MS-PKL-002` without failing the default gate
   (`--fail-on high`). Use `--fail-on medium` for strict environments.
-- **Formats not yet analysed** (Keras, GGUF, safetensors, ONNX) appear as
-  informational findings until M2; LZ4-compressed joblib is reported but not
-  decompressed.
+- **Native parsers in our process.** HDF5 is read by `h5py` and signatures by
+  `yara-python`. A memory-safety bug in either could be triggered by a hostile file.
+  Scan untrusted models in a container or VM if that matters to you.
+- **Not analysed:** TensorFlow SavedModel (`MS-FMT-001`); LZ4-compressed joblib is
+  reported but not decompressed; inside a compressed stream only pickles are analysed.
+- **GGUF tensor tables are not validated**, only metadata and templates.
+- **ONNX symlinks.** An external data path that stays inside the model directory but
+  is a symbolic link leading out of it (CVE-2026-34447) is not detected.
+- **Chat template wording is not judged.** A template that inserts hidden instructions
+  into a prompt, without touching Python internals, is at most an unknown template
+  (`MS-TPL-004`, info).
+- **Template obfuscation** through loops or string formatting is not folded; it is only
+  caught by the medium `MS-TPL-002` finding for undeterminable names.
 - **Bugs in the standard library parsers** we rely on (`zipfile`, `tarfile`,
   `gzip`, `pickletools`) are inherited; they are only ever used to read, never to
   extract to disk.

@@ -1,0 +1,93 @@
+# Names used by the Keras analyzer (modelsentry/models/keras_scan.py, ADR 0006).
+#
+# Sources, checked 2026-12-23: the public API of keras-team/keras at dc01a0a
+# (keras/api/*/__init__.py), the API golden files of keras-team/tf-keras at 3e63da5, and
+# NON_MODELING_APIS in keras/src/saving/serialization_lib.py at the same Keras commit.
+
+# Layers, models, initializers, losses, ... that ship with Keras 3 or tf-keras.
+builtin_classes: [
+  AUC, AWQConfig, AWQDTypePolicy, AbsMaxQuantizer, AbstractRNNCell, Accuracy, Activation,
+  ActivityRegularization, Adadelta, Adafactor, Adagrad, Adam, AdamW, Adamax,
+  AdaptiveAveragePooling1D, AdaptiveAveragePooling2D, AdaptiveAveragePooling3D,
+  AdaptiveMaxPooling1D, AdaptiveMaxPooling2D, AdaptiveMaxPooling3D, Add, AdditiveAttention,
+  AlphaDropout, Attention, AugMix, AutoContrast, Average, AveragePooling1D, AveragePooling2D,
+  AveragePooling3D, AvgPool1D, AvgPool2D, AvgPool3D, BaseDenseAttention, BaseRandomLayer,
+  BasicLSTMCell, BasicRNNCell, BatchNormalization, Bidirectional, BinaryAccuracy,
+  BinaryCrossentropy, BinaryFocalCrossentropy, BinaryIoU, CTC, CategoricalAccuracy,
+  CategoricalCrossentropy, CategoricalFocalCrossentropy, CategoricalGeneralizedCrossEntropy,
+  CategoricalHinge, CategoryEncoding, CenterCrop, Circle, ClassMethod, Concatenate,
+  ConcordanceCorrelation, Constant, Constraint, ContrastLimitedAdaptiveHistogramEqualization,
+  Conv1D, Conv1DTranspose, Conv2D, Conv2DTranspose, Conv3D, Conv3DTranspose, ConvLSTM1D,
+  ConvLSTM2D, ConvLSTM3D, Convolution1D, Convolution1DTranspose, Convolution2D,
+  Convolution2DTranspose, Convolution3D, Convolution3DTranspose, CosineDecay,
+  CosineDecayRestarts, CosineSimilarity, Cropping1D, Cropping2D, Cropping3D, CuDNNGRU,
+  CuDNNLSTM, CustomObjectScope, CutMix, DTypePolicy, DTypePolicyMap, DatasetCreator, Dense,
+  DenseFeatures, DepthwiseConv1D, DepthwiseConv2D, DeterministicRandomTestTool, DeviceWrapper,
+  Dice, Discretization, Dot, Dropout, DropoutWrapper, ELU, EinsumDense, Embedding, Equalization,
+  ExponentialDecay, ExportArchive, F1Score, FBetaScore, FalseNegatives, FalsePositives,
+  FeatureSpace, Flatten, FlaxLayer, Float8QuantizationConfig, FloatDTypePolicy, Ftrl,
+  Functional, GPTQConfig, GPTQDTypePolicy, GRU, GRUCell, GaussianDropout, GaussianNoise,
+  GeneratorEnqueuer, GlobalAveragePooling1D, GlobalAveragePooling2D, GlobalAveragePooling3D,
+  GlobalAvgPool1D, GlobalAvgPool2D, GlobalAvgPool3D, GlobalMaxPool1D, GlobalMaxPool2D,
+  GlobalMaxPool3D, GlobalMaxPooling1D, GlobalMaxPooling2D, GlobalMaxPooling3D, GlorotNormal,
+  GlorotUniform, GroupNormalization, GroupQueryAttention, GroupedQueryAttention, HashedCrossing,
+  Hashing, HeNormal, HeUniform, Hinge, Huber, Identity, IdentityInitializer, Initializer, Input,
+  InputLayer, InputSpec, InstanceMethod, InstanceProperty, Int4DTypePolicy,
+  Int4QuantizationConfig, Int8QuantizationConfig, IntegerLookup, InverseTimeDecay, IoU,
+  JaxLayer, KLDivergence, KerasTensor, L1, L1L2, L2, LSTM, LSTMCell, LSTMStateTuple, Lamb,
+  Lambda, Layer, LayerNormalization, LayoutMap, LeakyReLU, LearningRateSchedule, LecunNormal,
+  LecunUniform, LinearModel, Lion, LocallyConnected1D, LocallyConnected2D, LogCosh,
+  LogCoshError, Loss, LossFunctionWrapper, LossScaleOptimizer, Masking, MaxNorm,
+  MaxNumBoundingBoxes, MaxPool1D, MaxPool2D, MaxPool3D, MaxPooling1D, MaxPooling2D,
+  MaxPooling3D, Maximum, Mean, MeanAbsoluteError, MeanAbsolutePercentageError, MeanIoU,
+  MeanMetricWrapper, MeanRelativeError, MeanSquaredError, MeanSquaredLogarithmicError,
+  MeanTensor, MelSpectrogram, Metric, MinMaxNorm, Minimum, MixUp, Model, Mosaic,
+  MultiHeadAttention, MultiOptimizer, MultiRNNCell, Multiply, Muon, Nadam, NonNeg,
+  Normalization, OneHotIoU, OneHotMeanIoU, Ones, Optimizer, OptimizerMap, OrderedEnqueuer,
+  Orthogonal, OrthogonalInitializer, OrthogonalRegularizer, PReLU, PearsonCorrelation, Permute,
+  PiecewiseConstantDecay, Pipeline, Poisson, Policy, PolynomialDecay, Precision,
+  PrecisionAtRecall, Progbar, PyMetric, QuantizationConfig, QuantizationReport,
+  QuantizedDTypePolicy, QuantizedFloat8DTypePolicy, Quantizer, R2Score, RMSNormalization,
+  RMSprop, RNN, RNNCell, RadialConstraint, RaggedKerasTensor, RandAugment, RandomBrightness,
+  RandomColorDegeneration, RandomColorJitter, RandomContrast, RandomCrop,
+  RandomElasticTransform, RandomErasing, RandomFlip, RandomFourierFeatures, RandomGaussianBlur,
+  RandomGrayscale, RandomHeight, RandomHue, RandomInvert, RandomNormal, RandomPerspective,
+  RandomPosterization, RandomRotation, RandomSaturation, RandomSharpness, RandomShear,
+  RandomTranslation, RandomUniform, RandomWidth, RandomZoom, ReLU, Recall, RecallAtPrecision,
+  Reduction, Regularizer, RepeatVector, Rescaling, Reshape, ResidualWrapper, Resizing,
+  ReversibleEmbedding, RootMeanSquaredError, SGD, STFT, STFTInitializer, STFTSpectrogram,
+  ScheduleFreeAdamW, SensitivityAtSpecificity, SeparableConv1D, SeparableConv2D,
+  SeparableConvolution1D, SeparableConvolution2D, Sequence, SequenceEnqueuer, SequenceFeatures,
+  Sequential, SharpnessAwareMinimization, SidecarEvaluator, SimpleRNN, SimpleRNNCell,
+  SlicingOpLambda, Softmax, Solarization, SparseCategoricalAccuracy,
+  SparseCategoricalCrossentropy, SparseCategoricalFocalCrossentropy, SparseKerasTensor,
+  SparseTopKCategoricalAccuracy, SpatialDropout1D, SpatialDropout2D, SpatialDropout3D,
+  SpecificityAtSensitivity, SpectralNormalization, SquaredHinge, StackedRNNCells,
+  StepsPerExecutionTuner, StringLookup, Subtract, Sum, SyncBatchNormalization, TFOpLambda,
+  TFSMLayer, TensorShape, TernaryDense, TernaryQuantizationConfig, TextVectorization,
+  ThresholdedReLU, TimeDistributed, TimedThread, TopKCategoricalAccuracy, TorchModuleWrapper,
+  TrueNegatives, TruePositives, TruncatedNormal, Tversky, TypeSpec, UnitNorm, UnitNormalization,
+  UpSampling1D, UpSampling2D, UpSampling3D, VarianceScaling, WideDeepModel, Wrapper,
+  ZeroPadding1D, ZeroPadding2D, ZeroPadding3D, Zeros
+]
+
+# Packages Keras itself resolves without custom_objects.
+trusted_packages: [
+  keras, keras_cv, keras_hub, keras_nlp, tf_keras
+]
+
+# Keras refuses these by API path; older versions called them (CVE-2025-8747, CVE-2025-9906).
+non_modeling_functions: [
+  audio_dataset_from_directory, clear_session, deserialize_keras_object,
+  enable_unsafe_deserialization, get_file, image_dataset_from_directory, load_img, load_model,
+  load_weights, model_from_json, model_to_dot, plot_bounding_box_gallery, plot_image_gallery,
+  plot_model, plot_segmentation_mask_gallery, save_img, save_model, save_weights,
+  serialize_keras_object, text_dataset_from_directory
+]
+
+# tf-keras TFOpLambda resolves any public TensorFlow symbol by name (tf_op_layer.py).
+tensorflow_io_symbols: [
+  io.matching_files, io.read_file, io.write_file, load_library, load_op_library, matching_files,
+  numpy_function, py_function, raw_ops.MatchingFiles, raw_ops.ReadFile, raw_ops.WriteFile,
+  read_file, saved_model.load, write_file
+]

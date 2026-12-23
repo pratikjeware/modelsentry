@@ -4,7 +4,7 @@
 
 **Default severity:** high
 
-A safety limit (file size, decompressed size, opcode count, zip members, nesting depth or pickle streams per file) was reached, so part of the file was not analysed.
+A safety limit (file size, decompressed size, opcode or metadata count, archive members, nesting depth, pickle streams per file or matching time) was reached, so part of the file was not analysed.
 
 ## Description
 

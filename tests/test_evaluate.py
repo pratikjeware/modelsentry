@@ -1,4 +1,4 @@
-"""Tests for the corpus evaluation (the M1 acceptance gate)."""
+"""Tests for the corpus evaluation (the M1 and M2 acceptance gate)."""
 
 from pathlib import Path
 
@@ -6,24 +6,34 @@ import pytest
 
 from modelsentry.corpus.errors import CorpusVerificationError
 from modelsentry.corpus.samples import ArtifactFormat, Label
-from modelsentry.evaluate import M1_FORMATS, Evaluation, SampleOutcome, evaluate_corpus
+from modelsentry.evaluate import (
+    ALL_FORMATS,
+    PICKLE_FORMATS,
+    Evaluation,
+    SampleOutcome,
+    evaluate_corpus,
+)
 from modelsentry.findings import Finding, Location, ScanResult, Severity
 from modelsentry.models.scanner import Scanner
 
 
-def test_m1_gate_passes_on_the_corpus(built_corpus: Path) -> None:
-    evaluation = evaluate_corpus(built_corpus, Scanner())
+@pytest.mark.parametrize("scanner", [Scanner(), Scanner(signatures=None)], ids=["yara", "no-yara"])
+def test_gate_passes_on_the_corpus(built_corpus: Path, scanner: Scanner) -> None:
+    """The analyzers must pass on their own: YARA may not cover up a miss."""
+    evaluation = evaluate_corpus(built_corpus, scanner)
+    assert evaluation.scope == ALL_FORMATS
     assert evaluation.passed
     assert evaluation.recall == 1.0
     assert evaluation.false_positive_rate == 0.0
-    assert len(evaluation.in_scope_malicious) == 56
-    assert len(evaluation.benign) == 51
+    assert len(evaluation.in_scope_malicious) == 79
+    assert len(evaluation.benign) == 56
     assert evaluation.missed == ()
     assert evaluation.false_positives == ()
 
 
-def test_every_m1_malicious_sample_is_detected_at_expected_severity(built_corpus: Path) -> None:
-    evaluation = evaluate_corpus(built_corpus, Scanner())
+def test_every_malicious_pickle_is_critical(built_corpus: Path) -> None:
+    evaluation = evaluate_corpus(built_corpus, Scanner(signatures=None), PICKLE_FORMATS)
+    assert len(evaluation.in_scope_malicious) == 56
     for outcome in evaluation.in_scope_malicious:
         assert outcome.detected, outcome.sample_id
         assert outcome.result.max_severity is Severity.CRITICAL
@@ -53,7 +63,7 @@ def test_metrics_count_misses_and_false_positives() -> None:
             _outcome(Label.BENIGN, ArtifactFormat.GGUF, Severity.MEDIUM),
             _outcome(Label.BENIGN, ArtifactFormat.NUMPY, None),
         ),
-        M1_FORMATS,
+        PICKLE_FORMATS,
     )
     assert evaluation.recall == 0.5
     assert len(evaluation.missed) == 1
@@ -63,7 +73,7 @@ def test_metrics_count_misses_and_false_positives() -> None:
 
 
 def test_empty_evaluation() -> None:
-    evaluation = Evaluation((), M1_FORMATS)
+    evaluation = Evaluation((), PICKLE_FORMATS)
     assert (evaluation.recall, evaluation.false_positive_rate, evaluation.passed) == (
         1.0,
         0.0,

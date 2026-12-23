@@ -16,7 +16,7 @@ def test_rule_ids_are_unique_and_well_formed() -> None:
     for rule in RULES:
         prefix, family, number = rule.rule_id.split("-")
         assert prefix == "MS"
-        assert family in {"PKL", "FMT", "SCAN"}
+        assert family in {"PKL", "KER", "TPL", "ONNX", "ST", "YAR", "FMT", "SCAN"}
         assert number.isdigit()
         assert len(number) == 3
         assert rule.summary

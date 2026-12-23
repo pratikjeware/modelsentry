@@ -12,27 +12,34 @@ scanner dispatches on content only. Magic numbers were checked against:
 * gzip RFC 1952 (``\x1f\x8b``), zlib RFC 1950 (CMF/FLG check), bz2 (``BZh``), xz
   (``\xfd7zXZ\x00``), LZ4 frame (``\x04\x22\x4d\x18``);
 * tar: POSIX ustar magic at offset 257;
-* safetensors: little-endian u64 header length followed by ``{``.
+* safetensors: little-endian u64 header length followed by ``{``. A length above the
+  format's 100 MB cap is still recognised when the JSON looks like a tensor table, so
+  that a forged length is reported instead of hiding the file.
 
-Protocol 0 and 1 pickles have no magic number; the scanner tries files of unknown
-format as pickles (see :mod:`modelsentry.models.scanner`).
+ONNX is a bare protobuf without a magic number; :mod:`modelsentry.models.onnx_scan`
+recognises it by structure. Protocol 0 and 1 pickles have no magic number either; the
+scanner tries files of unknown format as pickles (see :mod:`modelsentry.models.scanner`).
 """
 
-import struct
 from enum import StrEnum
 
 SNIFF_BYTES = 512
 """How many leading bytes :func:`sniff` needs to recognise every format."""
+
+HDF5_MAGIC = b"\x89HDF\r\n\x1a\n"
+"""HDF5 superblock signature (at offset 0, or after a user block)."""
 
 _ZLIB_DEFLATE = 8
 _ZLIB_MAX_WINDOW = 7
 _ZLIB_FCHECK = 31
 _TAR_MAGIC_OFFSET = 257
 _SAFETENSORS_MIN_HEADER = 2
-_SAFETENSORS_MAX_HEADER = 100 * 1024 * 1024
+SAFETENSORS_MAX_HEADER = 100_000_000
+"""``MAX_HEADER_SIZE`` of the reference implementation (safetensors 0.8.0, tensor.rs)."""
 _PICKLE_PROTOCOLS = range(2, 6)
 _PROTO_OPCODE = 0x80
 _SAFETENSORS_PREFIX = 9  # 8-byte header length + first JSON byte
+_SAFETENSORS_KEYS = (b'"dtype"', b'"data_offsets"', b'"__metadata__"')
 
 
 class Kind(StrEnum):
@@ -50,13 +57,14 @@ class Kind(StrEnum):
     HDF5 = "hdf5"
     GGUF = "gguf"
     SAFETENSORS = "safetensors"
+    ONNX = "onnx"
     UNKNOWN = "unknown"
 
 
 _MAGICS: tuple[tuple[bytes, Kind], ...] = (
     (b"PK\x03\x04", Kind.ZIP),
     (b"PK\x05\x06", Kind.ZIP),
-    (b"\x89HDF\r\n\x1a\n", Kind.HDF5),
+    (HDF5_MAGIC, Kind.HDF5),
     (b"GGUF", Kind.GGUF),
     (b"\x93NUMPY", Kind.NUMPY),
     (b"\x1f\x8b", Kind.GZIP),
@@ -110,7 +118,9 @@ def _is_zlib(header: bytes) -> bool:
 
 def _is_safetensors(header: bytes) -> bool:
     """Little-endian u64 JSON length, then a JSON object starting with ``{``."""
-    if len(header) < _SAFETENSORS_PREFIX:
+    if len(header) < _SAFETENSORS_PREFIX or header[8:9] != b"{":
         return False
-    (length,) = struct.unpack_from("<Q", header)
-    return _SAFETENSORS_MIN_HEADER <= length <= _SAFETENSORS_MAX_HEADER and header[8:9] == b"{"
+    length = int.from_bytes(header[:8], "little")
+    if length > SAFETENSORS_MAX_HEADER:
+        return any(key in header for key in _SAFETENSORS_KEYS)
+    return length >= _SAFETENSORS_MIN_HEADER
