@@ -13,6 +13,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from modelsentry.models.limits import GIB, MIB, ScanLimits
 
+PYTHON_IMAGE = (  # python:3.12-slim on 2026-12-23
+    "python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14"
+)
+
 
 class LogLevel(StrEnum):
     """Log levels accepted by ``MODELSENTRY_LOG_LEVEL`` and ``--log-level``."""
@@ -45,6 +49,8 @@ class Settings(BaseSettings):
         crosscheck_timeout: Seconds each external tool may run per file.
         semgrep_command: Command prefix used to run Semgrep in ``mcp source``.
         semgrep_timeout: Seconds Semgrep may run per server.
+        sandbox_image: Docker image ``mcp introspect`` starts servers in.
+        introspect_timeout: Seconds a server has to answer all of ``mcp introspect``.
 
     Example:
         >>> Settings(log_level=LogLevel.DEBUG).log_level
@@ -74,6 +80,8 @@ class Settings(BaseSettings):
     crosscheck_timeout: float = Field(default=120.0, gt=0)
     semgrep_command: list[str] = Field(default_factory=lambda: ["semgrep"], min_length=1)
     semgrep_timeout: float = Field(default=600.0, gt=0)
+    sandbox_image: str = PYTHON_IMAGE
+    introspect_timeout: float = Field(default=60.0, gt=0)
 
     def scan_limits(self) -> ScanLimits:
         """The resource limits these settings describe.

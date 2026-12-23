@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M3: `modelsentry mcp introspect` starts an MCP server in a locked-down Docker container
+  without network and saves its tools, prompts and resources for `mcp check` (ADR 0013). New
+  runtime dependencies: `mcp` and `anyio`.
 - M3: `modelsentry mcp source` searches the source code of MCP servers with Semgrep for tool
   arguments that reach a shell or a file path, environments sent over the network and code
   built at run time (`MCP-SRC-001`..`004`, ADR 0012).

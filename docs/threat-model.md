@@ -88,9 +88,12 @@ release when the finding catalogue is written in M7).
 ## Out of scope
 
 - Backdoored weights / data poisoning (non-goal in the plan).
-- MCP servers and the Docker sandbox (M3/M4). So far only client configurations are read:
-  as bounded JSON, without starting a server, expanding variables or printing the values of
-  environment variables and headers. Tool definitions are read from saved files.
+- **MCP client configurations** are read as bounded JSON, without starting a server,
+  expanding variables or printing the values of environment variables and headers.
+- **Starting MCP servers** (`mcp introspect` only) happens in a Docker container without
+  network, write access, rights or environment variables, and with limits on memory,
+  processes, time and output (ADR 0013). A flaw in the kernel or in Docker could still let a
+  server escape. What a server does when its tools are called is not observed before M4.
 - **Registry lookups** (`mcp audit --online` only) tell npm, PyPI and OSV the names and
   versions of the configured packages. Private package names are sent too. Answers are
   bounded and treated as untrusted; no package is downloaded.

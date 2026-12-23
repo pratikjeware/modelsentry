@@ -2,11 +2,11 @@
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
 
-| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `evaluate`, `crosscheck` | `corpus` commands | `mcp list` |
+| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `evaluate`, `crosscheck` | `corpus` commands, `mcp introspect` | `mcp list` |
 |---|---|---|---|
 | `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success | Success |
 | `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees | Expected failure (message logged) | A server entry could not be understood |
-| `2` | Invalid usage or configuration (bad option, missing path, invalid policy, Semgrep missing or failed) | Invalid usage | Invalid usage, or not an MCP configuration |
+| `2` | Invalid usage or configuration (bad option, missing path, invalid policy, Semgrep missing or failed) | Invalid usage, or the server could not be asked | Invalid usage, or not an MCP configuration |
 
 ## Global options
 
@@ -218,6 +218,34 @@ $ uv run modelsentry mcp check calc.json
 
 The findings are heuristics. Low findings such as "gives the model an order" are common in
 honest servers; see [Evaluation](evaluation.md#mcp-definition-rules).
+
+## `modelsentry mcp introspect`
+
+Starts one MCP server in a Docker container and prints its instructions, tools, prompts and
+resources as JSON, ready for [`mcp check`](#modelsentry-mcp-check). No tool is called.
+
+| Argument / option | Default | Meaning |
+|---|---|---|
+| `SOURCE` | required | Directory with the server, mounted read-only at `/server`. |
+| `COMMAND...` | required | Command that starts the server in `/server`, after `--`. |
+| `--name NAME` | directory name | Name of the server in the output. |
+| `--image IMAGE` | `MODELSENTRY_SANDBOX_IMAGE` | Docker image with the runtime. It must be present. |
+
+The container has no network, so the dependencies must be in the directory or in the image.
+Install them without running their scripts. The files must be readable for every user. For
+a server from npm:
+
+```console
+$ docker pull node:22-slim
+$ mkdir files && cd files
+$ npm install --ignore-scripts @modelcontextprotocol/server-filesystem
+$ uv run modelsentry mcp introspect . --name files --image node:22-slim -- \
+    node node_modules/@modelcontextprotocol/server-filesystem/dist/index.js /tmp > files.json
+$ uv run modelsentry mcp check files.json
+```
+
+Your environment variables are not passed on. If a server does not start without a key, give
+it an invented one: `-- env API_KEY=dummy node index.js`.
 
 ## `modelsentry mcp source`
 

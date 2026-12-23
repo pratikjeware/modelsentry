@@ -17,3 +17,11 @@ class RegistryError(ModelSentryError):
 
 class SourceScanError(ModelSentryError):
     """Semgrep could not be run or gave no usable report."""
+
+
+class SandboxError(ModelSentryError):
+    """The Docker sandbox could not be started or cleaned up."""
+
+
+class IntrospectionError(ModelSentryError):
+    """A server did not start or did not answer as an MCP server."""

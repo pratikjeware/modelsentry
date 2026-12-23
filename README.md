@@ -240,8 +240,7 @@ modelsentry/
 │   │       ├── pickle_malicious.yar
 │   │       ├── gguf_template_ssti.yar
 │   │       ├── keras_code.yar
-│   │       ├── embedded_shell.yar
-│   │       └── mcp_poisoning.yar  # planned (M3)
+│   │       └── embedded_shell.yar
 │   └── report/
 │       ├── tty.py
 │       ├── json_out.py
@@ -376,7 +375,7 @@ rule Pickle_Dangerous_Import_OS_System
 - [x] Config parsers for Claude Desktop, Claude Code `.mcp.json`, Cursor, VS Code formats → list of servers (command, args, env). Implementation: `modelsentry/mcp/config_parse.py`, `modelsentry mcp list` (ADR 0008).
 - [x] Package metadata fetch (npm registry JSON, PyPI JSON API), install-script detection, typosquat scoring, OSV lookup. Implementation: `modelsentry/mcp/`, `modelsentry mcp audit` (ADR 0010, ADR 0011).
 - [x] Semgrep rules for MCP server source (child_process exec with tool args, fs reads outside allowed roots, outbound fetch with env vars, eval). Implementation: `modelsentry/mcp/static_source.py`, `modelsentry mcp source` (ADR 0012).
-- [ ] Sandboxed launch + MCP SDK client introspection; capture tools/prompts/resources JSON.
+- [x] Sandboxed launch + MCP SDK client introspection; capture tools/prompts/resources JSON. Implementation: `modelsentry/mcp/sandbox.py`, `modelsentry/mcp/introspect.py`, `modelsentry mcp introspect` (ADR 0013).
 - [x] Description rules MCP-DESC-001…006 + shadowing analysis across servers in the same config. Implementation: `modelsentry/mcp/`, `modelsentry mcp check` (ADR 0009).
 - [ ] Build test MCP servers in `corpus/mcp_servers/` (benign, poisoned, shadowing, exfil-on-start, rugpull).
 
