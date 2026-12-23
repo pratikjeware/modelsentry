@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M3: MCP test servers with planted behaviour in `corpus/mcp_servers/`, checked in CI, and
+  the milestone report.
+- M3: `modelsentry mcp check` compares the servers of all given files with each other.
 - M3: `modelsentry mcp introspect` starts an MCP server in a locked-down Docker container
   without network and saves its tools, prompts and resources for `mcp check` (ADR 0013). New
   runtime dependencies: `mcp` and `anyio`.

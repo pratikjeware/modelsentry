@@ -118,3 +118,4 @@ nav:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md
       - "M2: Other formats and YARA": milestones/M2.md
+      - "M3: MCP servers": milestones/M3.md

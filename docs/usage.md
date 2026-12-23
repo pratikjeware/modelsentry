@@ -179,7 +179,7 @@ started or contacted: the input is a JSON file with a saved `tools/list` result,
 {"tools": [{"name": "add", "description": "Adds two numbers.", "inputSchema": {}}]}
 ```
 
-or a capture of several servers, which are then also compared with each other:
+or a capture of several servers:
 
 ```json
 {"servers": [{"name": "calc", "instructions": "", "tools": [], "prompts": [], "resources": []}]}
@@ -187,7 +187,7 @@ or a capture of several servers, which are then also compared with each other:
 
 | Option | Default | Effect |
 |---|---|---|
-| `CAPTURES...` | required | JSON files. |
+| `CAPTURES...` | required | JSON files. The servers of all files are also compared with each other, so pass those of one client together. |
 | `--format`, `--output`, `--fail-on` | as for `scan` | |
 
 ```console

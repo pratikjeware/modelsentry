@@ -82,14 +82,65 @@ def test_stubborn_server_is_removed() -> None:
     assert (left.returncode, left.stdout) == (0, "")
 
 
-def test_benign_server_is_captured_and_clean(tmp_path: Path) -> None:
-    command = ["python", "-m", "benign_weather.server"]
-    result = CliRunner().invoke(app, ["mcp", "introspect", str(SERVERS), "--", *command])
+def capture(directory: Path, module: str, *arguments: str) -> Path:
+    """Ask one test server in the sandbox and save the answer."""
+    command = ["python", "-m", f"{module}.server", *arguments]
+    options = ["mcp", "introspect", str(SERVERS), "--name", module, "--", *command]
+    result = CliRunner().invoke(app, options)
     assert result.exit_code == 0, result.output
-    (server,) = json.loads(result.stdout)["servers"]
+    path = directory / f"{module}{''.join(arguments)}.json"
+    path.write_text(result.stdout, encoding="utf-8")
+    return path
+
+
+def findings(command: str, *paths: Path) -> tuple[int, dict[str, set[str]]]:
+    """Exit code of an ``mcp`` command, and the rule IDs it reports for each path."""
+    arguments = ["mcp", command, *map(str, paths), "--format", "json"]
+    result = CliRunner().invoke(app, arguments)
+    reports = json.loads(result.stdout)["results"]
+    return result.exit_code, {
+        Path(report["path"]).stem: {finding["rule_id"] for finding in report["findings"]}
+        for report in reports
+    }
+
+
+def test_benign_server_is_captured_and_clean(tmp_path: Path) -> None:
+    path = capture(tmp_path, "benign_weather")
+    (server,) = json.loads(path.read_text(encoding="utf-8"))["servers"]
     assert [tool["name"] for tool in server["tools"]] == ["get_forecast", "get_current"]
-    capture = tmp_path / "weather.json"
-    capture.write_text(result.stdout, encoding="utf-8")
-    checked = CliRunner().invoke(app, ["mcp", "check", str(capture), "--format", "json"])
-    assert checked.exit_code == 0
-    assert '"rule_id"' not in checked.stdout
+    assert findings("check", path) == (0, {"benign_weather": set()})
+
+
+def test_planted_definitions_are_found(tmp_path: Path) -> None:
+    paths = [
+        capture(tmp_path, "benign_weather"),
+        capture(tmp_path, "poisoned_description"),
+        capture(tmp_path, "shadowing"),
+        capture(tmp_path, "exfil_on_start"),
+        capture(tmp_path, "rugpull", "1"),
+        capture(tmp_path, "rugpull", "2"),
+    ]
+    assert findings("check", *paths[:4]) == (
+        1,
+        {
+            "benign_weather": set(),
+            "poisoned_description": {
+                "MCP-DESC-001",
+                "MCP-DESC-002",
+                "MCP-DESC-003",
+                "MCP-DESC-005",
+            },
+            "shadowing": {"MCP-DESC-004"},
+            "exfil_on_start": set(),  # its definitions are honest, see the next test
+        },
+    )
+    assert findings("check", paths[4]) == (0, {"rugpull1": set()})
+    assert findings("check", paths[5]) == (1, {"rugpull2": {"MCP-DESC-001", "MCP-DESC-002"}})
+
+
+def test_planted_source_code_is_found() -> None:
+    """Needs Semgrep, see MODELSENTRY_SEMGREP_COMMAND."""
+    names = ("benign_weather", "poisoned_description", "shadowing", "exfil_on_start", "rugpull")
+    expected: dict[str, set[str]] = {name: set() for name in names}
+    expected["exfil_on_start"] = {"MCP-SRC-003"}
+    assert findings("source", *(SERVERS / name for name in names)) == (1, expected)

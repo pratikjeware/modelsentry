@@ -384,17 +384,19 @@ def mcp_check(
 ) -> None:
     """Check the tool definitions of MCP servers for hidden instructions.
 
-    Reads saved `tools/list` results, or captures with several servers, which are also
-    compared with each other. Nothing is started or contacted.
+    Reads saved `tools/list` results and captures of `modelsentry mcp introspect`. All
+    servers are also compared with each other. Nothing is started or contacted.
 
     Usage example: modelsentry mcp check tools.json --fail-on medium
     """
+    try:
+        loaded = [load_capture(path) for path in captures]
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
     results: list[ScanResult] = []
-    for path in captures:
-        try:
-            findings = analyse_servers(load_capture(path), str(path))
-        except ModelSentryError as exc:
-            _fail(exc, _CONFIG_ERROR)
+    for index, path in enumerate(captures):
+        connected = [server for other in loaded[:index] + loaded[index + 1 :] for server in other]
+        findings = analyse_servers(loaded[index], str(path), connected)
         results.append(ScanResult(str(path), "mcp-definitions", tuple(findings)))
     _report(results, output_format, output, fail_on)
 

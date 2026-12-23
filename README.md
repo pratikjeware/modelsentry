@@ -10,13 +10,15 @@
 
 ## Status
 
-**Milestones M0 (safe corpus and CI), M1 (pickle scanner) and M2 (other model formats
-and YARA) are complete.** `modelsentry scan` finds code execution and unsafe file access
+**Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA)
+and M3 (MCP servers: static checks and introspection) are complete.** `modelsentry scan` finds code execution and unsafe file access
 hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
 files **without loading them**, and is measured in CI against a generated, labelled
-corpus of 79 defanged malicious and 56 benign artifacts. Full
+corpus of 79 defanged malicious and 56 benign artifacts. `modelsentry mcp` checks the configuration, packages,
+source code and tool definitions of MCP servers, and starts a server only in a Docker
+sandbox. Full
 documentation lives in [`docs/`](docs/index.md) (MkDocs); milestone reports are in
-[`docs/milestones/`](docs/milestones/M2.md).
+[`docs/milestones/`](docs/milestones/M3.md).
 
 ### Quickstart
 
@@ -27,6 +29,11 @@ uv run modelsentry scan path/to/model.pt            # table; exit 1 on high/crit
 uv run modelsentry scan models/ --format json --output report.json
 uv run modelsentry corpus build --out corpus/generated
 uv run modelsentry evaluate --dir corpus/generated  # recall / false positives on the corpus
+
+uv run modelsentry mcp audit .mcp.json              # versions and names of MCP packages
+docker pull python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+uv run modelsentry mcp introspect corpus/mcp_servers -- python -m rugpull.server 2 > notes.json
+uv run modelsentry mcp check notes.json             # hidden instructions; exit 1 here
 ```
 
 ### Features (today)
@@ -46,7 +53,11 @@ uv run modelsentry evaluate --dir corpus/generated  # recall / false positives o
 - YAML allow/deny policy (`--policy`) with deny-wins matching across Python 2
   aliases and dotted-name traversal; unknown imports are medium findings.
 - [Finding catalogue](docs/reference/findings/index.md) (`MS-PKL-*`, `MS-KER-*`,
-  `MS-TPL-*`, `MS-ONNX-*`, `MS-ST-*`, `MS-YAR-*`, `MS-FMT-*`, `MS-SCAN-*`), resource limits that fail closed, `modelsentry rules list | docs`.
+  `MS-TPL-*`, `MS-ONNX-*`, `MS-ST-*`, `MS-YAR-*`, `MS-FMT-*`, `MS-SCAN-*`, `MCP-*`), resource limits that fail closed, `modelsentry rules list | docs`.
+- `modelsentry mcp`: servers in the configurations of Claude, Cursor and VS Code (`list`),
+  their packages (`audit`, with `--online` for npm, PyPI and OSV), dangerous source code with
+  Semgrep (`source`), the definitions of a running server, asked in a Docker sandbox without
+  network (`introspect`), and hidden instructions and shadowing in them (`check`).
 - `modelsentry evaluate` (recall and false positives against `labels.csv`, a CI gate)
   and `modelsentry crosscheck` (agreement with picklescan, modelscan and fickling).
 - `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
@@ -57,17 +68,21 @@ uv run modelsentry evaluate --dir corpus/generated  # recall / false positives o
 
 ### Results
 
-| Metric | Value (M2) |
+| Metric | Value (M3) |
 |---|---|
 | Malicious recall, all corpus formats | **100%** (79/79) |
 | Benign with high/critical findings | **0/56** corpus, **0/5** real Hugging Face checkpoints (M1) |
 | Findings on 88 published chat templates | **0** |
 | Cross-check (malicious pickle files flagged of 56, M1) | ModelSentry 56, picklescan 52, modelscan 52, fickling 50 ([report](docs/reference/crosscheck.md)) |
 | Scan time, 512 MiB pickle | 1.35 s with YARA (Linux container) |
-| Tests / coverage | 1,104 tests, 99.90% line+branch (100% on `modelsentry/models/`) |
+| MCP test servers with planted behaviour found | **4/4**, benign server without a finding |
+| High findings on 728 tools of 46 public MCP servers | **0** ([details](docs/evaluation.md#mcp-definition-rules)) |
+| Tests / coverage | 1,370 tests, 99.93% line+branch |
 
 ### Limitations
 
+- MCP definition rules know typical English phrases; reworded or translated instructions are
+  missed. What a tool does when it is called, and changes after an update, follow in M4.
 - TensorFlow SavedModel is not analysed; such files are reported as `MS-FMT-001`.
 - ONNX external data that leaves the model directory through a symbolic link is not
   detected, and the wording of chat templates is not judged.
@@ -377,7 +392,7 @@ rule Pickle_Dangerous_Import_OS_System
 - [x] Semgrep rules for MCP server source (child_process exec with tool args, fs reads outside allowed roots, outbound fetch with env vars, eval). Implementation: `modelsentry/mcp/static_source.py`, `modelsentry mcp source` (ADR 0012).
 - [x] Sandboxed launch + MCP SDK client introspection; capture tools/prompts/resources JSON. Implementation: `modelsentry/mcp/sandbox.py`, `modelsentry/mcp/introspect.py`, `modelsentry mcp introspect` (ADR 0013).
 - [x] Description rules MCP-DESC-001…006 + shadowing analysis across servers in the same config. Implementation: `modelsentry/mcp/`, `modelsentry mcp check` (ADR 0009).
-- [ ] Build test MCP servers in `corpus/mcp_servers/` (benign, poisoned, shadowing, exfil-on-start, rugpull).
+- [x] Build test MCP servers in `corpus/mcp_servers/` (benign, poisoned, shadowing, exfil-on-start, rugpull).
 
 **Acceptance:** all malicious test servers flagged with correct finding IDs; benign server clean.
 

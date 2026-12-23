@@ -29,19 +29,23 @@ _NEAR = 200
 _MAX_PREFIX_PARTS = 32
 
 
-def analyse_servers(servers: Sequence[ServerDefinitions], path: str) -> list[Finding]:
+def analyse_servers(
+    servers: Sequence[ServerDefinitions], path: str, connected: Sequence[ServerDefinitions] = ()
+) -> list[Finding]:
     """Apply every description rule to the servers of one capture.
 
     Args:
         servers: The servers that are connected at the same time.
         path: The capture file, for locations.
+        connected: Servers of other captures that are connected as well. The servers are
+            compared with them, but they are not checked themselves.
 
     Returns:
         Findings in the order of the capture, at most one per rule and item.
     """
     findings: list[Finding] = []
     for index, server in enumerate(servers):
-        others = _foreign_tools(servers, index)
+        others = _foreign_tools([*servers[:index], *servers[index + 1 :], *connected])
         for item in server.items:
             findings += check_item(item, path, server.name)
             signals = list(_interference(item, server.tool_names, others))
@@ -50,13 +54,10 @@ def analyse_servers(servers: Sequence[ServerDefinitions], path: str) -> list[Fin
     return findings
 
 
-def _foreign_tools(servers: Sequence[ServerDefinitions], index: int) -> dict[str, tuple[str, str]]:
-    """Tools of all other servers: normalised name to ``(name, server)``."""
+def _foreign_tools(others: Sequence[ServerDefinitions]) -> dict[str, tuple[str, str]]:
+    """Tools of the other servers: normalised name to ``(name, server)``."""
     return {
-        normalise(tool): (tool, other.name)
-        for position, other in enumerate(servers)
-        if position != index
-        for tool in sorted(other.tool_names)
+        normalise(tool): (tool, other.name) for other in others for tool in sorted(other.tool_names)
     }
 
 
