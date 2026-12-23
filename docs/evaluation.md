@@ -186,3 +186,10 @@ The data set is not part of the repository. The threshold of `MCP-DESC-006` is t
 (596) plus three standard deviations (976) of these descriptions' lengths.
 
 Recall is not measured yet. It follows with the test servers in `corpus/mcp_servers/`.
+
+## MCP package names
+
+`MCP-PKG-002` was run on 2026-12-23 on 2,150 names from npm registry searches for "mcp" and
+related terms that are not in the list of known packages. Three were reported (0.14%):
+`playwright-mcp`, `storybook-mcp` and `kubernetes-mcp-server-linux-arm64`. They were not
+examined further, so they may be harmless.

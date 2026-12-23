@@ -71,6 +71,16 @@ _UNICODE_TAGS = (
     "Unicode Standard: tag characters",
     "https://www.unicode.org/charts/PDF/UE0000.pdf",
 )
+_NPX = ("npm: npx", "https://docs.npmjs.com/cli/v11/commands/npx")
+_UVX = ("uv: using tools", "https://docs.astral.sh/uv/guides/tools/")
+_CWE_494 = (
+    "CWE-494: Download of Code Without Integrity Check",
+    "https://cwe.mitre.org/data/definitions/494.html",
+)
+_CWE_1357 = (
+    "CWE-1357: Reliance on Insufficiently Trustworthy Component",
+    "https://cwe.mitre.org/data/definitions/1357.html",
+)
 _DONT_LOAD = (
     "Do not load the file with pickle, torch.load(weights_only=False), joblib.load or "
     "numpy.load(allow_pickle=True). Obtain the model from a trusted source, or ask the "
@@ -542,6 +552,40 @@ MCP_LENGTH = Rule(
     "Honest servers that put their documentation into the description: 12 of the 728.",
     (_OWASP_MCP03,),
 )
+MCP_UNPINNED = Rule(
+    "MCP-PKG-001",
+    "MCP server runs a package without a fixed version",
+    Severity.MEDIUM,
+    "A client configuration starts a server through `npx`, `uvx` or a similar runner without "
+    "an exact version, or from a URL without a full commit hash.",
+    "The runner downloads what the registry offers at that moment. If the publisher's account "
+    "or the package is taken over, the new code runs at the next start without any approval. "
+    "Version ranges and tags such as `latest` are not fixed versions either.",
+    "medium MCP-PKG-001 .mcp.json:mcpServers > files runs npm package "
+    "@modelcontextprotocol/server-filesystem without a fixed version",
+    "Add the exact version you reviewed, for example `npx -y name@1.2.3` or "
+    "`uvx name==1.2.3`, and update it on purpose.",
+    "Most published setup instructions leave the version out, so expect this finding often. "
+    "A version pinned in a local lock file is not seen.",
+    (_NPX, _UVX, _CWE_494),
+)
+MCP_LOOKALIKE = Rule(
+    "MCP-PKG-002",
+    "MCP package name looks like a well-known one",
+    Severity.HIGH,
+    "The name of a package that a client configuration runs differs from that of a well-known "
+    "MCP package only by a small typing error.",
+    "Attackers publish packages under misspelled names and wait for typing errors "
+    "(typosquatting). Names are compared without separators with the list in "
+    "`modelsentry/mcp/policies/known_packages.yaml`: one edit is reported, or two in names of "
+    "at least 12 letters; very short names must be equal. Packages in the npm scope of the "
+    "well-known package are not reported, because only its owner can publish there.",
+    "high MCP-PKG-002 .mcp.json:mcpServers > files npm package "
+    "@modelcontextprotocl/server-filesystem looks like @modelcontextprotocol/server-filesystem",
+    "Compare the name with the server's official documentation and correct it.",
+    "Independent packages with similar names, for example of two vendors.",
+    (_CWE_1357,),
+)
 FMT_NOT_ANALYSED = Rule(
     "MS-FMT-001",
     "Format not analysed",
@@ -641,6 +685,8 @@ RULES: tuple[Rule, ...] = (
     MCP_SHADOWING,
     MCP_SMUGGLING,
     MCP_LENGTH,
+    MCP_UNPINNED,
+    MCP_LOOKALIKE,
     FMT_NOT_ANALYSED,
     FMT_UNSUPPORTED_COMPRESSION,
     FMT_MALFORMED_CONTAINER,

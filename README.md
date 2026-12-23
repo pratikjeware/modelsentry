@@ -218,7 +218,10 @@ modelsentry/
 │   │   └── external.py            # modelscan / fickling / picklescan wrappers
 │   ├── mcp/
 │   │   ├── config_parse.py        # claude_desktop_config.json, .mcp.json, cursor mcp.json
-│   │   ├── package_meta.py        # npm/PyPI metadata, typosquat distance
+│   │   ├── package_refs.py        # packages behind npx, uvx, ... command lines
+│   │   ├── package_rules.py       # unpinned versions, typosquat distance
+│   │   ├── policies/              # well-known package names
+│   │   ├── package_meta.py        # npm/PyPI metadata
 │   │   ├── static_source.py       # semgrep + bandit
 │   │   ├── sandbox.py             # docker run with hardening
 │   │   ├── introspect.py          # MCP client: tools/prompts/resources

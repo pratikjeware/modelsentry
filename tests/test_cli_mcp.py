@@ -82,3 +82,17 @@ def test_check_clean_and_invalid_captures(tmp_path: Path) -> None:
     assert "[bold]tools.json" in result.output.replace("\n", "")
     path.write_text("{}", encoding="utf-8")
     assert runner.invoke(app, ["mcp", "check", str(path)]).exit_code == 2
+
+
+def test_audit_reports_packages_and_incomplete_configurations(tmp_path: Path) -> None:
+    target = write(tmp_path / "mcp.json", {"s": {"command": "npx", "args": ["chrome-devtool-mcp"]}})
+    result = runner.invoke(app, ["mcp", "audit", target])
+    assert result.exit_code == 1
+    assert "MCP-PKG-001" in result.output
+    assert "MCP-PKG-002" in result.output
+    clean = write(tmp_path / "clean.json", {"s": {"command": "node"}})
+    assert runner.invoke(app, ["mcp", "audit", clean]).exit_code == 0
+    partly = write(tmp_path / "partly.json", {"bad": {}, "s": {"command": "node"}})
+    result = runner.invoke(app, ["mcp", "audit", partly])
+    assert result.exit_code == 1
+    assert "server 'bad'" in result.output
