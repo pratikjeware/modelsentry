@@ -5,3 +5,7 @@ from modelsentry.errors import ModelSentryError
 
 class McpConfigError(ModelSentryError):
     """An MCP client configuration file cannot be read or is not one."""
+
+
+class CaptureError(ModelSentryError):
+    """A file with captured server definitions cannot be read or is not one."""

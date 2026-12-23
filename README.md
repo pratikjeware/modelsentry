@@ -222,6 +222,8 @@ modelsentry/
 │   │   ├── static_source.py       # semgrep + bandit
 │   │   ├── sandbox.py             # docker run with hardening
 │   │   ├── introspect.py          # MCP client: tools/prompts/resources
+│   │   ├── definitions.py         # captured tools/prompts/resources
+│   │   ├── visible_text.py        # invisible characters, text normalisation
 │   │   ├── description_rules.py   # poisoning heuristics
 │   │   ├── shadowing.py           # cross-server tool name/description analysis
 │   │   ├── behaviour.py           # strace parsing
@@ -372,7 +374,7 @@ rule Pickle_Dangerous_Import_OS_System
 - [ ] Package metadata fetch (npm registry JSON, PyPI JSON API), install-script detection, typosquat scoring, OSV lookup.
 - [ ] Semgrep rules for MCP server source (child_process exec with tool args, fs reads outside allowed roots, outbound fetch with env vars, eval).
 - [ ] Sandboxed launch + MCP SDK client introspection; capture tools/prompts/resources JSON.
-- [ ] Description rules MCP-DESC-001…006 + shadowing analysis across servers in the same config.
+- [x] Description rules MCP-DESC-001…006 + shadowing analysis across servers in the same config. Implementation: `modelsentry/mcp/`, `modelsentry mcp check` (ADR 0009).
 - [ ] Build test MCP servers in `corpus/mcp_servers/` (benign, poisoned, shadowing, exfil-on-start, rugpull).
 
 **Acceptance:** all malicious test servers flagged with correct finding IDs; benign server clean.

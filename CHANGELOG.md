@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Report tables no longer interpret text from scanned files as formatting. A file or member
+  name such as `[/x]` stopped the report with an error.
 - Corpus builds are byte-identical regardless of `PYTHONHASHSEED`: the benign "sets"
   sample (`BEN-PKL-019`, `BEN-PKL-020`) no longer pickles a set of strings, whose order
   follows the per-process string hash. A test guards against string sets in benign data.
@@ -21,6 +23,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M3: `modelsentry mcp check` finds hidden instructions, references to secrets, invisible
+  text, interference between servers and parameters that collect private data in MCP tool
+  definitions (`MCP-DESC-001`..`006`, ADR 0009).
 - M3: `modelsentry mcp list` reads the server lists of Claude Desktop, Claude Code, Cursor
   and VS Code configurations without starting anything (ADR 0008).
 - M2: Keras analyzer for `.keras` and `.h5`: Lambda bytecode, pickled torch modules,

@@ -161,3 +161,28 @@ uv run modelsentry evaluate --dir corpus/generated          # recall and FPR
 
 The cross-check needs the external tools; see
 [Scanner cross-check](reference/crosscheck.md) for the exact commands.
+
+## MCP definition rules
+
+The false-positive rate of `MCP-DESC-001` to `006` was measured on 728 tools of 46 public
+servers on 2026-12-23. The definitions were collected from source code; no server was run.
+
+| Source | Commit | Tools |
+|---|---|---|
+| [github/github-mcp-server](https://github.com/github/github-mcp-server) (complete definitions) | `66db608f` | 166 |
+| [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers) (Python servers) and [awslabs/mcp](https://github.com/awslabs/mcp) (names and descriptions) | `27190e14`, `5ec2f2da` | 562 |
+
+| Severity | Findings | Rules |
+|---|---|---|
+| critical, high | 0 | |
+| medium | 3 | `MCP-DESC-003` (1), `MCP-DESC-005` (2) |
+| low | 59 | `MCP-DESC-001` (52), `MCP-DESC-002` (7) |
+| info | 12 | `MCP-DESC-006` |
+
+Each server was checked on its own, so `MCP-DESC-004` is not covered. Limits of this number:
+the rules were adjusted on the same data (one high finding on `/etc/passwd` in a sentence
+about blocked paths was removed), and parameters were only available for the GitHub server.
+The data set is not part of the repository. The threshold of `MCP-DESC-006` is the mean
+(596) plus three standard deviations (976) of these descriptions' lengths.
+
+Recall is not measured yet. It follows with the test servers in `corpus/mcp_servers/`.

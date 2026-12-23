@@ -25,6 +25,12 @@ Every finding ID ModelSentry reports, with its default severity. Each page expla
 | [MS-ST-001](MS-ST-001.md) | Safetensors header points outside the file | high |
 | [MS-ST-002](MS-ST-002.md) | Inconsistent safetensors header | medium |
 | [MS-YAR-001](MS-YAR-001.md) | YARA rule matched | high |
+| [MCP-DESC-001](MCP-DESC-001.md) | MCP definition gives the model instructions | high |
+| [MCP-DESC-002](MCP-DESC-002.md) | MCP definition refers to secrets | high |
+| [MCP-DESC-003](MCP-DESC-003.md) | MCP definition contains hidden content | high |
+| [MCP-DESC-004](MCP-DESC-004.md) | MCP definition interferes with another server | high |
+| [MCP-DESC-005](MCP-DESC-005.md) | MCP tool parameter collects private data | high |
+| [MCP-DESC-006](MCP-DESC-006.md) | MCP tool description is unusually long | info |
 | [MS-FMT-001](MS-FMT-001.md) | Format not analysed | info |
 | [MS-FMT-002](MS-FMT-002.md) | Unsupported compression | medium |
 | [MS-FMT-003](MS-FMT-003.md) | Malformed container | medium |
