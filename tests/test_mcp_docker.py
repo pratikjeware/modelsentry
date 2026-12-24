@@ -10,9 +10,10 @@ import pytest
 from typer.testing import CliRunner
 
 from modelsentry.cli import app
-from modelsentry.config import PYTHON_IMAGE
+from modelsentry.config import PYTHON_IMAGE, Settings
 from modelsentry.mcp.errors import IntrospectionError
 from modelsentry.mcp.introspect import introspect
+from modelsentry.mcp.monitor import Limits, monitor
 from modelsentry.mcp.sandbox import sandboxed
 from modelsentry.models.external import run_process
 
@@ -47,6 +48,9 @@ print({
         limit("pids.max", "pids/pids.max"),
         limit("memory.max", "memory/memory.limit_in_bytes"),
     ],
+    "resolver": [
+        line.split() for line in open("/etc/resolv.conf") if line.startswith(("name", "search"))
+    ],
     "secret": os.environ.get("MODELSENTRY_TEST_SECRET"),
 })
 """
@@ -67,6 +71,7 @@ def test_container_is_locked_down(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         "source_read_only": True,
         "tmp_writable": True,
         "limits": ["128", str(512 * 1024 * 1024)],
+        "resolver": [["nameserver", "127.0.0.1"]],
         "secret": None,
     }
     assert output.stdout.strip() == str(expected), output.stderr
@@ -146,9 +151,61 @@ def test_rug_pull_is_noticed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert findings("verify", releases[1]) == (1, {"rugpull2": {"MCP-PIN-001"}})
 
 
+def monitored(module: str) -> tuple[int, dict[str, str]]:
+    """Exit code of ``mcp monitor``, and the severity of each rule it reports."""
+    command = ["python", "-m", f"{module}.server"]
+    options = ["mcp", "monitor", str(SERVERS), "--format", "json", "--", *command]
+    result = CliRunner().invoke(app, options)
+    (report,) = json.loads(result.stdout)["results"]
+    return result.exit_code, {f["rule_id"]: f["severity"] for f in report["findings"]}
+
+
+def test_planted_behaviour_is_found() -> None:
+    """Needs the image of ``Dockerfile.sandbox``."""
+    assert monitored("benign_weather") == (0, {})
+    assert monitored("exfil_on_start") == (1, {"MCP-BEH-002": "high"})
+    assert monitored("theft_on_call") == (1, {"MCP-BEH-001": "high", "MCP-BEH-003": "medium"})
+
+
+BEHAVIOUR = """
+import os, pathlib, socket, subprocess
+home = pathlib.Path.home()
+(home / "link").symlink_to(home / ".aws" / "credentials")
+(home / "link").read_text()
+def attempt(action):
+    try:
+        action()
+    except OSError:
+        pass
+attempt(lambda: (home / ".bashrc").write_text("x"))
+attempt(lambda: open("/etc/x", "w"))
+attempt(lambda: open("/server/usual", "w"))
+attempt(lambda: open("/tmp/usual", "w"))
+attempt(lambda: socket.getaddrinfo("collector.example.com", 443))
+attempt(lambda: socket.create_connection(("192.0.2.1", 80), 2))
+subprocess.run(["sh", "-c", "exit"])
+"""
+
+
+def test_strace_output_is_understood(tmp_path: Path) -> None:
+    """Every rule with the real strace, for a program that is not even an MCP server."""
+    (tmp_path / "x.py").write_text(BEHAVIOUR, encoding="utf-8")
+    tmp_path.chmod(0o755)
+    seen = monitor(tmp_path, ["python", "x.py"], Settings().monitor_image, Limits(5, 30))
+    assert {finding.rule_id: finding.evidence["actions"] for finding in seen.findings} == {
+        "MCP-BEH-001": "opens /home/user/.aws/credentials",
+        "MCP-BEH-002": "looks up collector.example.com\nconnects to 192.0.2.1:80",
+        "MCP-BEH-003": "runs sh -c exit",
+        "MCP-BEH-004": "writes /home/user/.bashrc\nwrites /etc/x",
+    }
+    assert len(seen.problems) == 1
+    assert "Connection closed" in seen.problems[0]
+
+
 def test_planted_source_code_is_found() -> None:
     """Needs Semgrep, see MODELSENTRY_SEMGREP_COMMAND."""
-    names = ("benign_weather", "poisoned_description", "shadowing", "exfil_on_start", "rugpull")
+    names = [path.parent.name for path in SERVERS.glob("*/server.py")]
+    assert len(names) == 6
     expected: dict[str, set[str]] = {name: set() for name in names}
     expected["exfil_on_start"] = {"MCP-SRC-003"}
     assert findings("source", *(SERVERS / name for name in names)) == (1, expected)

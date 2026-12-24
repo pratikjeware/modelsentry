@@ -7,15 +7,16 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from mcp import Client
 from typer.testing import CliRunner
 
 from modelsentry import cli
 from modelsentry.mcp import introspect as module
 from modelsentry.mcp.definitions import parse_capture
 from modelsentry.mcp.errors import IntrospectionError
-from modelsentry.mcp.introspect import introspect
+from modelsentry.mcp.introspect import Trace, converse, introspect
 
-HANDSHAKE = {
+HANDSHAKE: dict[str, object] = {
     "initialize": {
         "protocolVersion": "2025-11-25",
         "serverInfo": {"name": "s", "version": "1"},
@@ -109,6 +110,50 @@ def test_output_is_bounded(end: str, monkeypatch: pytest.MonkeyPatch) -> None:
     flood = f"while True: print('x' * 999, end='{end}')"
     with pytest.raises(IntrospectionError, match="s: sent more than 100000 bytes"):
         introspect([sys.executable, "-c", flood], "s", 20)
+
+
+async def nothing(_client: Client) -> None:
+    """A conversation that ends right after the handshake."""
+
+
+def test_trace_includes_what_happens_after_the_conversation() -> None:
+    # The server also writes far more to stdout than a pipe holds, which nobody reads any more.
+    at_exit = """
+import atexit
+def last():
+    print("x" * 1_000_000 + "\\n" + "y" * 1_000_000, flush=True)
+    sys.stderr.write("last words")
+atexit.register(last)
+"""
+    trace = Trace()
+    converse(server(HANDSHAKE, at_exit), "s", 20, nothing, trace)
+    assert (bytes(trace.data), trace.complete, trace.ended) == (b"last words", True, True)
+
+
+def test_trace_is_kept_after_a_failure_and_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(module, "MAX_TRACE_BYTES", 10)
+    trace = Trace()
+    script = "import sys; sys.stderr.write('x' * 50)"
+    with pytest.raises(IntrospectionError, match="Connection closed"):
+        converse([sys.executable, "-c", script], "s", 20, nothing, trace)
+    assert (bytes(trace.data), trace.complete) == (b"x" * 10, False)
+
+
+def test_server_that_does_not_end_is_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(module, "_DRAIN_SECONDS", 0.5)
+    trace = Trace()
+    stubborn = "import atexit, time; atexit.register(time.sleep, 60)"
+    converse(server(HANDSHAKE, stubborn), "s", 20, nothing, trace)
+    assert trace.complete
+
+
+def test_error_message_leaves_out_traced_calls() -> None:
+    script = """
+import sys
+sys.stderr.write('no key\\nopenat(AT_FDCWD, "\\\\x2f\\\\x61", O_RDONLY) = 3\\n')
+"""
+    with pytest.raises(IntrospectionError, match=r"its last error output: no key$"):
+        introspect([sys.executable, "-c", script], "s", 20)
 
 
 def test_cli(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

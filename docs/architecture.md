@@ -164,6 +164,9 @@ flowchart LR
 | `modelsentry/mcp/registry.py`, `package_meta.py` | HTTP client for npm, PyPI and OSV, and the pure checks of their answers (ADR 0011). The only network access in the package. |
 | `modelsentry/mcp/static_source.py`, `semgrep/` | Runs Semgrep on server source code, and the rules it uses (ADR 0012). |
 | `modelsentry/mcp/sandbox.py`, `introspect.py` | Docker command line for untrusted servers, and the MCP client that lists what they offer (ADR 0013). |
+| `modelsentry/mcp/monitor.py`, `Dockerfile.sandbox`, `canary.txt` | Runs a server twice under `strace` in the sandbox and calls its tools (ADR 0015). |
+| `modelsentry/mcp/tool_arguments.py` | Made-up tool arguments from a JSON Schema. |
+| `modelsentry/mcp/behaviour.py` | Turns the recorded system calls into findings. Pure. |
 | `modelsentry/mcp/pins.py` | Stores approved server definitions in SQLite and finds later changes (ADR 0014). |
 | `modelsentry/mcp/definitions.py` | Reads captured server definitions and lists every string in them. |
 | `modelsentry/mcp/visible_text.py` | Finds invisible characters and normalises text for matching. |
@@ -217,6 +220,23 @@ A file of unknown type is tried as every format without a magic number at offset
 all matches are analysed. YARA rules run on every file that is not a container and on
 the pickles, arrays and configurations inside containers.
 
+## Data flow: `mcp monitor`
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant M as monitor.py
+    participant D as Docker sandbox (strace + server)
+    participant B as behaviour.py
+    User->>M: modelsentry mcp monitor DIR -- COMMAND
+    M->>D: run 1: start, list tools, stop
+    D-->>M: tools (stdout), system calls (stderr)
+    M->>D: run 2: start, call every tool with made-up arguments, stop
+    D-->>M: answers (stdout), system calls (stderr)
+    M->>B: both recordings
+    B-->>User: findings, by phase (on start, when tools are called)
+```
+
 ## Trust boundaries
 
 ```mermaid
@@ -256,6 +276,6 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
   package checks behind `modelsentry mcp audit`,
   source code rules behind `modelsentry mcp source`,
   and the sandbox behind `modelsentry mcp introspect`.
-- **M4** adds pinning (`modelsentry mcp pin` and `mcp verify`, done) and behavioural checks in
-  the sandbox. The test servers live in
+- **M4** ([done](milestones/M4.md)) added pinning (`modelsentry mcp pin` and `mcp verify`)
+  and behavioural checks in the sandbox (`modelsentry mcp monitor`). The test servers live in
   `corpus/mcp_servers/`.

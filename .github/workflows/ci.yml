@@ -96,6 +96,8 @@ jobs:
       - run: uv sync
       - name: Pull the sandbox image
         run: docker pull "$(uv run python -c 'from modelsentry.config import PYTHON_IMAGE; print(PYTHON_IMAGE)')"
+      - name: Build the image of mcp monitor (Python, Node.js, strace)
+        run: docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox
       - name: Integration tests (planted behaviour is found, benign server is clean)
         env:
           MODELSENTRY_SEMGREP_COMMAND: '["uvx", "semgrep==${{ env.SEMGREP_VERSION }}"]'

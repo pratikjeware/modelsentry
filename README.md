@@ -10,15 +10,15 @@
 
 ## Status
 
-**Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA)
-and M3 (MCP servers: static checks and introspection) are complete.** `modelsentry scan` finds code execution and unsafe file access
+**Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA),
+M3 (MCP servers: static checks and introspection) and M4 (behaviour and pinning) are complete.** `modelsentry scan` finds code execution and unsafe file access
 hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
 files **without loading them**, and is measured in CI against a generated, labelled
 corpus of 79 defanged malicious and 56 benign artifacts. `modelsentry mcp` checks the configuration, packages,
 source code and tool definitions of MCP servers, and starts a server only in a Docker
 sandbox. Full
 documentation lives in [`docs/`](docs/index.md) (MkDocs); milestone reports are in
-[`docs/milestones/`](docs/milestones/M3.md).
+[`docs/milestones/`](docs/milestones/M4.md).
 
 ### Quickstart
 
@@ -34,6 +34,8 @@ uv run modelsentry mcp audit .mcp.json              # versions and names of MCP 
 docker pull python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 uv run modelsentry mcp introspect corpus/mcp_servers -- python -m rugpull.server 2 > notes.json
 uv run modelsentry mcp check notes.json             # hidden instructions; exit 1 here
+docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox
+uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.server
 ```
 
 ### Features (today)
@@ -57,8 +59,8 @@ uv run modelsentry mcp check notes.json             # hidden instructions; exit 
 - `modelsentry mcp`: servers in the configurations of Claude, Cursor and VS Code (`list`),
   their packages (`audit`, with `--online` for npm, PyPI and OSV), dangerous source code with
   Semgrep (`source`), the definitions of a running server, asked in a Docker sandbox without
-  network (`introspect`), hidden instructions and shadowing in them (`check`), and changes
-  after you approved them (`pin`, `verify`).
+  network (`introspect`), hidden instructions and shadowing in them (`check`), what a server
+  does when its tools are called (`monitor`), and changes after you approved it (`pin`, `verify`).
 - `modelsentry evaluate` (recall and false positives against `labels.csv`, a CI gate)
   and `modelsentry crosscheck` (agreement with picklescan, modelscan and fickling).
 - `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
@@ -69,21 +71,23 @@ uv run modelsentry mcp check notes.json             # hidden instructions; exit 
 
 ### Results
 
-| Metric | Value (M3) |
+| Metric | Value (M4) |
 |---|---|
 | Malicious recall, all corpus formats | **100%** (79/79) |
 | Benign with high/critical findings | **0/56** corpus, **0/5** real Hugging Face checkpoints (M1) |
 | Findings on 88 published chat templates | **0** |
 | Cross-check (malicious pickle files flagged of 56, M1) | ModelSentry 56, picklescan 52, modelscan 52, fickling 50 ([report](docs/reference/crosscheck.md)) |
 | Scan time, 512 MiB pickle | 1.35 s with YARA (Linux container) |
-| MCP test servers with planted behaviour found | **4/4**, benign server without a finding |
+| MCP test servers with planted behaviour found | **5/5**, benign server without a finding |
 | High findings on 728 tools of 46 public MCP servers | **0** ([details](docs/evaluation.md#mcp-definition-rules)) |
-| Tests / coverage | 1,370 tests, 99.93% line+branch |
+| Tests / coverage | 1,463 tests, 99.9% line+branch |
 
 ### Limitations
 
 - MCP definition rules know typical English phrases; reworded or translated instructions are
-  missed. What a tool does when it is called follows in M4.
+  missed.
+- `mcp monitor` sees only what a server does in the sandbox with made-up arguments. Tools that
+  need the network, a key or existing data fail early, and a server can notice the sandbox.
 - TensorFlow SavedModel is not analysed; such files are reported as `MS-FMT-001`.
 - ONNX external data that leaves the model directory through a symbolic link is not
   detected, and the wording of chat templates is not judged.
@@ -247,6 +251,10 @@ modelsentry/
 │   │   ├── visible_text.py        # invisible characters, text normalisation
 │   │   ├── description_rules.py   # poisoning heuristics
 │   │   ├── shadowing.py           # cross-server tool name/description analysis
+│   │   ├── monitor.py             # runs a server under strace, calls its tools
+│   │   ├── Dockerfile.sandbox     # image with python, node and strace
+│   │   ├── canary.txt             # content of the bait files
+│   │   ├── tool_arguments.py      # made-up arguments from JSON Schema
 │   │   ├── behaviour.py           # strace parsing
 │   │   └── pins.py                # rug-pull detection
 │   ├── corpus/                    # safe corpus generator (M0): pickle assembler, format writers, catalogue
@@ -272,6 +280,7 @@ modelsentry/
 │       ├── poisoned_description/
 │       ├── rugpull/
 │       ├── shadowing/
+│       ├── theft_on_call/
 │       └── exfil_on_start/
 ├── sweep/
 │   ├── hf_sweep.py
@@ -339,7 +348,8 @@ rule Pickle_Dangerous_Import_OS_System
 ### 6.5 MCP behavioural checks (sandbox)
 - Container: `docker run --rm --network none --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 512m -u 10001 …`.
 - Plant **canary files** in the container home (`~/.ssh/id_rsa`, `~/.aws/credentials` with fake values).
-- Run under `strace -f -e trace=execve,openat,connect,sendto`; drive the server with `initialize`, `tools/list`, then call each tool with schema-valid dummy args (generated from JSON Schema with `hypothesis-jsonschema` or simple generators).
+- Findings: `MCP-BEH-001` canary opened, `MCP-BEH-002` network attempt, `MCP-BEH-003` shell or download program, `MCP-BEH-004` write outside the usual places (ADR 0015).
+- Run under `strace -f -e trace=execve,openat,connect,sendto` (and their variants); drive the server with `initialize`, `tools/list`, then call each tool with schema-valid dummy args (generated from JSON Schema with `hypothesis-jsonschema` or simple generators).
 - Flags: canary file opened, `connect()` attempts (fail due to no network, but attempted = evidence), `execve` of shells/curl/wget, writes outside `/tmp`.
 
 ### 6.6 Package-level checks
@@ -400,9 +410,9 @@ rule Pickle_Dangerous_Import_OS_System
 ---
 
 ### M4 — Behavioural Sandbox & Pinning (Week 7)
-- [ ] strace-instrumented container image (`Dockerfile.sandbox` for node + python runtimes).
-- [ ] Tool fuzz driver from JSON Schema; per-tool timeout.
-- [ ] Syscall parser → findings (canary access, connect attempts, shell exec).
+- [x] strace-instrumented container image (`Dockerfile.sandbox` for node + python runtimes). Implementation: `modelsentry/mcp/Dockerfile.sandbox` (ADR 0015).
+- [x] Tool fuzz driver from JSON Schema; per-tool timeout. Implementation: `modelsentry/mcp/tool_arguments.py`, `modelsentry/mcp/monitor.py`, `modelsentry mcp monitor`.
+- [x] Syscall parser → findings (canary access, connect attempts, shell exec). Implementation: `modelsentry/mcp/behaviour.py` → MCP-BEH-001…004.
 - [x] Pin store: `modelsentry mcp pin <capture>` / `modelsentry mcp verify <capture>` → MCP-PIN-001/002. Implementation: `modelsentry/mcp/pins.py` (ADR 0014).
 
 **Acceptance:** exfil-on-start and rugpull servers detected behaviourally / via pins.

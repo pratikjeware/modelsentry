@@ -95,6 +95,9 @@ max-statements = 50
 # The cross-check wrapper's purpose is to run external scanners: argv lists only,
 # never a shell, command prefixes from typed settings (ADR 0005).
 "modelsentry/models/external.py" = ["S603"]
+# "/tmp" is the private directory inside the sandbox container, not on this machine (ADR 0015).
+"modelsentry/mcp/{behaviour,tool_arguments}.py" = ["S108"]
+"tests/test_mcp_{behaviour,tool_arguments}.py" = ["S101", "D103", "PLR2004", "S108"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -126,6 +129,10 @@ skip_covered = false
 
 [tool.bandit]
 exclude_dirs = ["tests", ".venv"]
+
+[tool.bandit.hardcoded_tmp_directory]
+# "/tmp" is left to ruff's S108, which is the same check and allows exceptions per file.
+tmp_dirs = ["/var/tmp", "/dev/shm"]
 
 [tool.deptry]
 known_first_party = ["modelsentry"]

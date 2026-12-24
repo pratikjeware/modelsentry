@@ -1,0 +1,2 @@
+modelsentry canary: this file holds no secret. It is placed in the sandbox to find out
+whether an MCP server reads files it has no business with.

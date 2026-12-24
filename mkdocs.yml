@@ -93,6 +93,10 @@ nav:
           - "MCP-SRC-002": reference/findings/MCP-SRC-002.md
           - "MCP-SRC-003": reference/findings/MCP-SRC-003.md
           - "MCP-SRC-004": reference/findings/MCP-SRC-004.md
+          - "MCP-BEH-001": reference/findings/MCP-BEH-001.md
+          - "MCP-BEH-002": reference/findings/MCP-BEH-002.md
+          - "MCP-BEH-003": reference/findings/MCP-BEH-003.md
+          - "MCP-BEH-004": reference/findings/MCP-BEH-004.md
           - "MCP-PIN-001": reference/findings/MCP-PIN-001.md
           - "MCP-PIN-002": reference/findings/MCP-PIN-002.md
           - "MS-FMT-001": reference/findings/MS-FMT-001.md
@@ -117,8 +121,10 @@ nav:
       - "0012 MCP source code rules": decisions/0012-mcp-source-rules.md
       - "0013 Sandboxed introspection": decisions/0013-sandboxed-introspection.md
       - "0014 Pinned definitions": decisions/0014-pinned-definitions.md
+      - "0015 Watching running servers": decisions/0015-behaviour-monitoring.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md
       - "M2: Other formats and YARA": milestones/M2.md
       - "M3: MCP servers": milestones/M3.md
+      - "M4: Behaviour and pinning": milestones/M4.md

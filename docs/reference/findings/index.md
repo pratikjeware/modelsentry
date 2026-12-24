@@ -41,6 +41,10 @@ Every finding ID ModelSentry reports, with its default severity. Each page expla
 | [MCP-SRC-002](MCP-SRC-002.md) | MCP tool argument is used as a file path | medium |
 | [MCP-SRC-003](MCP-SRC-003.md) | MCP server sends its environment over the network | high |
 | [MCP-SRC-004](MCP-SRC-004.md) | MCP server executes code built at run time | medium |
+| [MCP-BEH-001](MCP-BEH-001.md) | MCP server opens files that hold secrets | high |
+| [MCP-BEH-002](MCP-BEH-002.md) | MCP server tries to reach the network | high |
+| [MCP-BEH-003](MCP-BEH-003.md) | MCP server starts a shell or a download program | high |
+| [MCP-BEH-004](MCP-BEH-004.md) | MCP server writes outside its own directories | medium |
 | [MCP-PIN-001](MCP-PIN-001.md) | MCP definition changed since it was pinned | high |
 | [MCP-PIN-002](MCP-PIN-002.md) | MCP server offers something new since it was pinned | medium |
 | [MS-FMT-001](MS-FMT-001.md) | Format not analysed | info |

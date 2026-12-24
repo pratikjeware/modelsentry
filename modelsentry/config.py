@@ -51,6 +51,9 @@ class Settings(BaseSettings):
         semgrep_timeout: Seconds Semgrep may run per server.
         sandbox_image: Docker image ``mcp introspect`` starts servers in.
         introspect_timeout: Seconds a server has to answer all of ``mcp introspect``.
+        monitor_image: Docker image of ``mcp monitor``, with ``strace``.
+        monitor_timeout: Seconds for each of the two runs of ``mcp monitor``.
+        tool_timeout: Seconds ``mcp monitor`` waits for the answer of one tool.
         pin_store: Database of ``mcp pin`` and ``mcp verify``.
 
     Example:
@@ -83,6 +86,9 @@ class Settings(BaseSettings):
     semgrep_timeout: float = Field(default=600.0, gt=0)
     sandbox_image: str = PYTHON_IMAGE
     introspect_timeout: float = Field(default=60.0, gt=0)
+    monitor_image: str = "modelsentry-sandbox"
+    monitor_timeout: float = Field(default=300.0, gt=0)
+    tool_timeout: float = Field(default=10.0, gt=0)
     pin_store: Path = Field(default_factory=lambda: Path.home() / ".modelsentry" / "pins.db")
 
     def scan_limits(self) -> ScanLimits:
