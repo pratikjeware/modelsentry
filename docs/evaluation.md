@@ -286,5 +286,31 @@ three servers need the arguments the registry lists for them; the sweep now pass
 The nine servers that did not start need a key or a network, or fail for another reason. Two of them
 do not limit the version of the MCP SDK they depend on and no longer work with its current one.
 
-One server takes about 12 seconds. The Hugging Face sweep has only been tested with a simulated Hub so
-far.
+One server takes about 12 seconds.
+
+## Trial of the model sweep
+
+On the same day `sweep/hf_sweep.py` examined 100 models, drawn at random (seed 0) from the 3,000 most
+downloaded ones, with `--max-file-mib 200`. The same caution applies: this tested the tools.
+
+| Models | Number |
+|---|---:|
+| In the sample | 100 |
+| With pickle-based files, going by their names | 26 |
+| Of these, without a safetensors file | 9 |
+| Of these, with at least one file scanned | 14 |
+
+58 files (1.6 GiB) were scanned in under half a minute. 38 were too large, 8 belong to a gated model
+and 347 were beyond the limit of 20 files per model.
+
+No model had a high or critical finding. Four had medium ones for classes that are not on the allow
+list (`MS-PKL-002`), mostly the training arguments that the Transformers library saves next to a
+model. 36 files ending in `.bin` hold no pickle but raw weights (`MS-FMT-001`).
+
+One model contained a pickle whose zip checksum is wrong. ModelSentry reported this as a medium finding
+but did not analyse the pickle, which PyTorch may still load. An attacker could have hidden a payload
+this way, as in [CVE-2025-10156](https://osv.dev/vulnerability/GHSA-mjqp-26hc-grxg) of picklescan. Now
+the pickle is analysed; the one in the sample has nothing else to report.
+
+With the default limit of 500 MiB per file the same sample needs 5.5 GiB, so 2,000 models need roughly
+110 GiB. During the trial the Hub warned that it limits the volume of downloads without a login.

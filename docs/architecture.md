@@ -148,7 +148,7 @@ flowchart LR
 | `modelsentry/findings.py` | `Severity` (ordered by rank), `Location` (`path:member@offset`), `Finding`, `ScanResult`. |
 | `modelsentry/rules.py` | The finding catalogue (`MS-PKL-*`, `MS-KER-*`, `MS-TPL-*`, `MS-ONNX-*`, `MS-ST-*`, `MS-YAR-*`, `MS-FMT-*`, `MS-SCAN-*`) and the generator for `docs/reference/findings/`. |
 | `modelsentry/models/sniff.py` | Identifies a file from its first 512 bytes (zip, tar, pickle, NumPy, gzip, zlib, bz2, xz, LZ4, HDF5, GGUF, safetensors). |
-| `modelsentry/models/streams.py` | `BoundedReader` enforces the per-stream byte limit and turns corrupt-stream errors into one exception; `ZlibReader` decompresses zlib incrementally. |
+| `modelsentry/models/streams.py` | `BoundedReader` enforces the per-stream byte limit and turns corrupt-stream errors into one exception; `ChecksumReader` computes the checksum of zip members; `ZlibReader` decompresses zlib incrementally. |
 | `modelsentry/models/pickle_scan.py` | The detection core: walks `pickletools.genops` with a symbolic stack and memo, resolves `STACK_GLOBAL`, follows `getattr`/`__import__` chains, scans embedded pickles and joblib arrays, and turns imports into findings. |
 | `modelsentry/models/policy.py` | Loads and validates the YAML policy and classifies each import (deny wins; compat and attribute-traversal spellings). |
 | `modelsentry/models/keras_scan.py`, `keras_policy.py` | Walks Keras configurations (JSON) and HDF5 attributes and links; names come from `policies/keras.yaml`, dangerous callables from the pickle policy. |

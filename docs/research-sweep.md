@@ -39,6 +39,10 @@ uv run python -m sweep.hf_sweep scan
 | `--max-files` | 20 | Files per model, those at the top of the repository first |
 | `--db` | `sweep/data/sweep.db` | Database |
 
+Expect roughly 110 GiB of downloads for 2,000 popular models, or 30 GiB with `--max-file-mib 200`
+(estimated from [a trial](evaluation.md#trial-of-the-model-sweep)). The Hub limits the volume without a
+login, so set `HF_TOKEN` for a large sample.
+
 Files of gated models are not downloaded. Every skipped file is recorded with the reason.
 
 ## MCP servers
