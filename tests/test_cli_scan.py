@@ -128,7 +128,10 @@ def test_evaluate_passes_on_corpus(built_corpus: Path) -> None:
 
 def test_evaluate_fails_with_weakened_policy(built_corpus: Path, tmp_path: Path) -> None:
     policy = tmp_path / "allow-all.yaml"
-    policy.write_text("version: 1\nallow: [{module: os, names: [system]}]\n", encoding="utf-8")
+    policy.write_text(
+        "version: 1\nreplace_built_in: true\nallow: [{module: os, names: [system]}]\n",
+        encoding="utf-8",
+    )
     result = runner.invoke(app, ["--policy", str(policy), "evaluate", "--dir", str(built_corpus)])
     assert result.exit_code == 1
     assert "FAIL" in result.output

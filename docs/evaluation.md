@@ -245,3 +245,18 @@ much of a server stays unseen without a network, keys and matching data.
 
 Of the test servers, `exfil_on_start` is found on start (`MCP-BEH-002`, high) and
 `theft_on_call` when its tool is called (`MCP-BEH-001`, high). `benign_weather` has no finding.
+
+## Files that are not models
+
+`scan-changes` looks at every changed file, so it must stay quiet on ordinary ones. On
+2026-12-24 it checked all 2,315 files of four public repositories: `huggingface/hub-docs`,
+`microsoft/vscode-extension-samples`, `pallets/jinja` and `modelcontextprotocol/servers`.
+Before the rules for files of unknown format were added, installation guides and JavaScript
+files gave high findings. Now there are none of any severity. To repeat it, run this in a
+clone:
+
+```bash
+modelsentry scan-changes "$(git hash-object -t tree /dev/null)"
+```
+
+These repositories were also used to tune the rules, and their content changes over time.

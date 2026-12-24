@@ -9,7 +9,7 @@ from rich.text import Text
 from modelsentry.evaluate import Evaluation
 from modelsentry.findings import ScanResult, Severity
 from modelsentry.mcp.config_parse import McpConfig, McpServer
-from modelsentry.models.text import shorten
+from modelsentry.models.text import printable, shorten
 
 _STYLES = {
     Severity.CRITICAL: "bold red",
@@ -31,7 +31,10 @@ def findings_table(results: Sequence[ScanResult]) -> Table:
         shown = result.findings
         if not shown:
             table.add_row(
-                "[green]ok[/green]", "", Text(result.path), f"{result.artifact_format}: no findings"
+                "[green]ok[/green]",
+                "",
+                Text(printable(result.path)),
+                f"{result.artifact_format}: no findings",
             )
         for finding in shown:
             style = _STYLES[finding.severity]
@@ -39,8 +42,8 @@ def findings_table(results: Sequence[ScanResult]) -> Table:
                 f"[{style}]{finding.severity}[/{style}]",
                 finding.rule_id,
                 # Text: both quote the scanned file, which must not be read as rich markup.
-                Text(str(finding.location)),
-                Text(finding.message),
+                Text(printable(str(finding.location))),
+                Text(printable(finding.message)),
             )
     return table
 

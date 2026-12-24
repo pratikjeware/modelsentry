@@ -2,7 +2,7 @@
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
 
-| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `mcp monitor`, `mcp verify`, `evaluate`, `crosscheck` | `corpus` commands, `bom`, `mcp introspect`, `mcp pin` | `mcp list` |
+| Exit code | `scan`, `scan-changes`, `mcp audit`, `mcp check`, `mcp source`, `mcp monitor`, `mcp verify`, `evaluate`, `crosscheck` | `corpus` commands, `bom`, `mcp introspect`, `mcp pin` | `mcp list` |
 |---|---|---|---|
 | `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success | Success |
 | `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees / a server has no pin or could not be observed completely | Expected failure (message logged) | A server entry could not be understood |
@@ -14,7 +14,7 @@ All commands support `--help`. Logs go to **stderr**, command output to **stdout
 |---|---|---|
 | `--log-level [DEBUG\|INFO\|WARNING\|ERROR]` | `MODELSENTRY_LOG_LEVEL` or `INFO` | Minimum log level. |
 | `--log-json / --no-log-json` | `MODELSENTRY_LOG_JSON` or off | One JSON object per log line. |
-| `--policy PATH` | `MODELSENTRY_PICKLE_POLICY` or the built-in policy | Pickle allow/deny policy (YAML) used by `scan`, `evaluate` and `crosscheck`. See [Configuration](configuration.md#pickle-policy). |
+| `--policy PATH` | `MODELSENTRY_PICKLE_POLICY` or the built-in policy | Policy file (YAML): severity that fails, accepted imports, trusted publishers. See [Configuration](configuration.md#policy-file). |
 | `--version` | | Print the version and exit. |
 
 ## `modelsentry scan`
@@ -41,7 +41,7 @@ the analyzer and one from a rule.
 | `PATHS...` | required | Files or directories. |
 | `--format [table\|json\|sarif\|markdown]` | `table` | Report format, see [Report formats](#report-formats). |
 | `--output PATH` | stdout | Write the report to a file. |
-| `--fail-on SEVERITY` | `high` | Exit with code 1 if any finding is at least this severe (`info`, `low`, `medium`, `high`, `critical`). |
+| `--fail-on SEVERITY` | `fail_on` of the policy, or `high` | Exit with code 1 if any finding is at least this severe (`info`, `low`, `medium`, `high`, `critical`). |
 
 ```console
 $ uv run modelsentry scan corpus/generated/malicious/pickle/MAL-PKL-001_os-system-global-p0.pkl model.pt
@@ -116,6 +116,34 @@ In SARIF, critical and high findings have the level `error`, medium ones `warnin
 others `note`. GitHub takes the severity it displays from the rule and not from the single
 finding, so it can differ for rules whose severity varies. The message always starts with the
 severity of the finding.
+
+## `modelsentry scan-changes`
+
+Checks the files that changed in a git repository: it compares the working tree below the
+current directory with a commit or branch. The [GitHub Action](github-action.md) runs this
+command.
+
+| What | How it is recognised | What is checked |
+|---|---|---|
+| Model files | By content, whatever their name. A file of unknown format counts only if its name ends like that of a model (`.pt`, `.bin`, `.onnx`, ...). | As in [`scan`](#modelsentry-scan) |
+| MCP configurations | By name: `.mcp.json`, `mcp.json`, `mcp_config.json`, `.claude.json`, `claude_desktop_config.json` | As in [`mcp audit`](#modelsentry-mcp-audit) without `--online` |
+
+Other files are only counted. High findings (`MS-SCAN-002`) are also reported for what could
+not be checked: Git LFS pointers without their content, submodules that are not checked out,
+and MCP configurations that cannot be understood. Symbolic links are not followed, and a
+`.env` file is not read, because it may be part of the change.
+
+| Argument / option | Default | Effect |
+|---|---|---|
+| `BASE` | required | Commit or branch to compare with. |
+| `--sarif PATH` | | Also write a SARIF report. |
+| `--summary PATH` | | Also append a Markdown report to this file. |
+| `--fail-on SEVERITY` | as for `scan` | |
+
+```console
+$ uv run modelsentry scan-changes origin/main
+INFO modelsentry.cli: checked 1 file(s), 3 other file(s) changed
+```
 
 ## `modelsentry bom`
 

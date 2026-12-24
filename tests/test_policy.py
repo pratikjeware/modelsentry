@@ -8,14 +8,20 @@ from modelsentry.findings import Severity
 from modelsentry.models.errors import PolicyError
 from modelsentry.models.policy import (
     MAX_POLICY_BYTES,
+    PicklePolicy,
     Verdict,
     default_policy,
-    load_policy,
-    parse_policy,
+    parse_document,
+    pickle_policy,
     python3_spellings,
+    read_policy,
 )
 
 POLICY = default_policy()
+
+
+def parse_policy(text: str, source: str) -> PicklePolicy:
+    return pickle_policy(parse_document(text, source), source)
 
 
 @pytest.mark.parametrize(
@@ -142,17 +148,17 @@ def test_invalid_policies_are_rejected(text: str, message: str) -> None:
 def test_load_policy_from_file(tmp_path: Path) -> None:
     path = tmp_path / "policy.yaml"
     path.write_text("version: 1\nallow: [{module: mylib, names: [Model]}]\n", encoding="utf-8")
-    assert load_policy(path).classify("mylib", "Model").verdict is Verdict.ALLOW
+    assert pickle_policy(read_policy(path), "t").classify("mylib", "Model").verdict is Verdict.ALLOW
 
 
 def test_load_policy_errors(tmp_path: Path) -> None:
     with pytest.raises(PolicyError, match="cannot read policy"):
-        load_policy(tmp_path / "missing.yaml")
+        read_policy(tmp_path / "missing.yaml")
     big = tmp_path / "big.yaml"
     big.write_bytes(b"#" * (MAX_POLICY_BYTES + 1))
     with pytest.raises(PolicyError, match="the limit is"):
-        load_policy(big)
+        read_policy(big)
     binary = tmp_path / "binary.yaml"
     binary.write_bytes(b"\xff\xfe\x00")
     with pytest.raises(PolicyError, match="cannot read policy"):
-        load_policy(binary)
+        read_policy(binary)

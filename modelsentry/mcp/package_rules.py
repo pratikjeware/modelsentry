@@ -6,7 +6,7 @@
 With a registry, every package is also looked up (:mod:`modelsentry.mcp.package_meta`).
 """
 
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from datetime import datetime
 from functools import cache
 from importlib import resources
@@ -20,10 +20,11 @@ from modelsentry.mcp.package_meta import Observation, check_package
 from modelsentry.mcp.package_refs import Ecosystem, PackageRef, package_refs
 from modelsentry.mcp.registry import Registry
 from modelsentry.models.text import shorten
-from modelsentry.rules import MCP_LOOKALIKE, MCP_UNPINNED
+from modelsentry.rules import MCP_LOOKALIKE, MCP_NEW_PACKAGE, MCP_UNPINNED
 
 _MAX_NAME = 214
 """Longest name npm accepts; longer ones cannot be installed."""
+_PUBLISHER_RULES = (MCP_LOOKALIKE, MCP_NEW_PACKAGE)
 _LONG_NAME = 12
 _SHORT_CORE = 4
 
@@ -54,12 +55,18 @@ class Lookups:
         return self._results[ref]
 
 
-def audit_config(config: McpConfig, lookups: Lookups | None = None) -> list[Finding]:
+def audit_config(
+    config: McpConfig,
+    lookups: Lookups | None = None,
+    trusted_scopes: Collection[str] = frozenset(),
+) -> list[Finding]:
     """Check every package the servers of a configuration run.
 
     Args:
         config: The parsed client configuration.
         lookups: Also ask the registries; ``None`` stays offline.
+        trusted_scopes: npm scopes whose publisher is known. For their packages the rules
+            that doubt the publisher (a similar name, a new package) do not apply.
 
     Returns:
         Findings in file order.
@@ -75,8 +82,14 @@ def audit_config(config: McpConfig, lookups: Lookups | None = None) -> list[Find
             findings += [
                 Finding(seen.rule.rule_id, seen.severity, seen.message, location, evidence)
                 for seen in observations
+                if seen.rule not in _PUBLISHER_RULES or not _in_scopes(ref, trusted_scopes)
             ]
     return findings
+
+
+def _in_scopes(ref: PackageRef, scopes: Collection[str]) -> bool:
+    scope, slash, _ = (ref.name or "").partition("/")
+    return ref.ecosystem is Ecosystem.NPM and bool(slash) and scope in scopes
 
 
 def _check(ref: PackageRef) -> Iterator[Observation]:

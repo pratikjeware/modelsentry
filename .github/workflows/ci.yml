@@ -103,6 +103,64 @@ jobs:
           MODELSENTRY_SEMGREP_COMMAND: '["uvx", "semgrep==${{ env.SEMGREP_VERSION }}"]'
         run: uv run pytest -m docker
 
+  action:
+    name: GitHub Action blocks a malicious pickle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv sync
+      - name: Commit a benign and a malicious (defanged) sample, on this runner only
+        run: |
+          uv run modelsentry corpus build --out "$RUNNER_TEMP/corpus"
+          git config user.name ci && git config user.email ci@localhost
+          mkdir demo
+          cp "$RUNNER_TEMP"/corpus/benign/torch-zip/BEN-PT-001_*.pt demo/benign.pt
+          git add demo && git commit -qm "benign model"
+          cp "$RUNNER_TEMP"/corpus/malicious/torch-zip/MAL-PT-001_*.pt demo/malicious.pt
+          git add demo && git commit -qm "malicious model"
+          git tag malicious && git checkout -q HEAD^1
+      - name: The benign model passes
+        uses: ./action
+        with:
+          base: HEAD^1
+          upload-sarif: "false"
+      - run: git checkout -q malicious
+      - name: The malicious model fails
+        id: malicious
+        uses: ./action
+        # The next step requires this failure.
+        continue-on-error: true
+        with:
+          base: HEAD^1
+          upload-sarif: "false"
+      - name: It failed because of the finding
+        env:
+          OUTCOME: ${{ steps.malicious.outcome }}
+          SARIF: ${{ steps.malicious.outputs.sarif-file }}
+        run: |
+          test "$OUTCOME" = failure
+          jq --exit-status '.runs[0].results | any(.ruleId == "MS-PKL-001"
+            and .locations[0].physicalLocation.artifactLocation.uri == "demo/malicious.pt")' "$SARIF"
+
+  changes:
+    name: ModelSentry on this repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # Findings go to code scanning.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ./action
+
   security:
     name: Security scans
     runs-on: ubuntu-latest

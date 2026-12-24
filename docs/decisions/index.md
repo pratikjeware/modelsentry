@@ -22,3 +22,4 @@ new ADR that supersedes the old one.
 | [0014](0014-pinned-definitions.md) | Pinning what a server offers | Accepted |
 | [0015](0015-behaviour-monitoring.md) | Watching what a running server does | Accepted |
 | [0016](0016-report-formats.md) | SARIF and CycloneDX reports | Accepted |
+| [0017](0017-policy-and-github-action.md) | Policy file, scanning changes and the GitHub Action | Accepted |

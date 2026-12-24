@@ -33,6 +33,7 @@ from cyclonedx.spdx import fixup_id, is_expression
 from modelsentry import __version__
 from modelsentry.findings import Finding, ScanResult
 from modelsentry.models.provenance import Provenance
+from modelsentry.models.text import printable
 from modelsentry.rules import RULES_BY_ID, Rule, rule_url
 
 _CWE = re.compile(r"CWE-(\d+)")
@@ -75,7 +76,7 @@ def _component(
     return Component(
         type=ComponentType.MACHINE_LEARNING_MODEL,
         bom_ref=reference,
-        name=_text(result.path),
+        name=printable(result.path),
         # Models carry no version, and the hash names exactly one content.
         version=f"sha256:{facts.sha256}",
         hashes=[HashType(alg=HashAlgorithm.SHA_256, content=facts.sha256)],
@@ -98,7 +99,7 @@ def _licenses(declared: Sequence[str]) -> Iterator[License]:
             # CycloneDX allows an expression only as the single entry.
             yield factory.make_with_expression(value, acknowledgement=acknowledgement)
         else:
-            yield factory.make_with_name(_text(value), acknowledgement=acknowledgement)
+            yield factory.make_with_name(printable(value), acknowledgement=acknowledgement)
 
 
 def _vulnerability(finding: Finding, reference: str, component: Component) -> Vulnerability:
@@ -109,7 +110,7 @@ def _vulnerability(finding: Finding, reference: str, component: Component) -> Vu
     )
     location = finding.location
     where = [
-        Property(name=f"modelsentry:{name}", value=_text(str(value)))
+        Property(name=f"modelsentry:{name}", value=printable(str(value)))
         for name, value in (("member", location.member), ("offset", location.offset))
         if value is not None
     ]
@@ -119,7 +120,7 @@ def _vulnerability(finding: Finding, reference: str, component: Component) -> Vu
         source=source,
         ratings=[rating],
         cwes=_cwes(rule),
-        description=_text(finding.message),
+        description=printable(finding.message),
         recommendation=rule.remediation,
         affects=[BomTarget(ref=component.bom_ref.value or reference)],
         properties=where,
@@ -128,8 +129,3 @@ def _vulnerability(finding: Finding, reference: str, component: Component) -> Vu
 
 def _cwes(rule: Rule) -> list[int]:
     return [int(n) for title, _ in rule.references for n in _CWE.findall(title)]
-
-
-def _text(value: str) -> str:
-    """File names that are not valid UTF-8 contain surrogates, which no JSON reader accepts."""
-    return value.encode("utf-8", "backslashreplace").decode("utf-8")

@@ -888,10 +888,14 @@ SCAN_UNREADABLE = Rule(
     "File could not be read",
     Severity.MEDIUM,
     "The operating system refused to read the file (permissions, I/O error) or it is "
-    "not a regular file.",
-    "Unreadable files cannot be checked, so they are reported rather than skipped.",
+    "not a regular file, or its content is not available.",
+    "Files that cannot be checked are reported rather than skipped. The finding is high when "
+    "the content exists elsewhere and a check without it would be misleading: a Git LFS "
+    "pointer instead of the model, a submodule that is not checked out, or an MCP "
+    "configuration (or an entry in it) that could not be understood.",
     "medium MS-SCAN-002 model.pt could not be read: Permission denied",
-    "Fix permissions or scan the file where it can be read.",
+    "Fix permissions or scan the file where it can be read. For Git LFS, run `git lfs pull` "
+    "first; for submodules, `git submodule update --init`.",
     "Not applicable.",
     (),
 )

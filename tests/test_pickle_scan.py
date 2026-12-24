@@ -15,7 +15,7 @@ from modelsentry.findings import Finding, Severity
 from modelsentry.models import pickle_scan
 from modelsentry.models.limits import ScanLimits
 from modelsentry.models.pickle_scan import scan_embedded_pickle
-from modelsentry.models.policy import parse_policy
+from modelsentry.models.policy import parse_document, pickle_policy
 from modelsentry.models.streams import BoundedReader
 from tests.scan_helpers import context, findings_of, globals_of, rule_ids, scan_bytes
 
@@ -252,6 +252,8 @@ def test_probe_rejects_non_pickles() -> None:
     assert scan_bytes(b"just some text", probe=True) is None
     assert scan_bytes(b"c<bad>\nname\n", probe=True) is None
     assert scan_bytes(b"", probe=True) is None
+    # JavaScript: the "c" of "const" is the GLOBAL opcode.
+    assert scan_bytes(b"const path = require('path');\nconst fs = 1;\n", probe=True) is None
 
 
 def test_probe_accepts_protocol_0_pickles_and_truncated_payloads() -> None:
@@ -284,9 +286,8 @@ def test_benign_builtin_pickles_have_no_findings(obj: object, protocol: int) -> 
 
 
 def test_custom_policy_severity_is_used() -> None:
-    policy = parse_policy(
-        "version: 1\ndeny:\n  - {module: os, names: [system], severity: high}\n", "test"
-    )
+    text = "version: 1\ndeny:\n  - {module: os, names: [system], severity: high}\n"
+    policy = pickle_policy(parse_document(text, "test"), "test")
     (finding,) = findings_of(OS_SYSTEM_P2, policy=policy)
     assert finding.severity is Severity.HIGH
 

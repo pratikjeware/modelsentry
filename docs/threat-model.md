@@ -32,7 +32,8 @@ later milestone inherits. The model is revisited at each milestone.
 | `scan` input (M2) | Keras zips and HDF5, GGUF, ONNX, safetensors files | Own parsers read as streams and never allocate from an untrusted length (ADR 0006); chat templates are parsed, never rendered; ONNX external data files and HDF5 external links are reported, never opened; HDF5 datasets are not read; size, depth and count limits as above; corrupted copies of every sample are part of the test suite. |
 | YARA rules (M2) | Any scanned byte | Built-in rules only, `include` disabled, warnings are errors, bounded window, 30 s timeout reported as a high finding (ADR 0007). |
 | Reports (M5) | Text from scanned files that ends up in SARIF, Markdown or CycloneDX | Links are defused in SARIF messages; Markdown quotes file text in code spans, where it cannot add links, images or HTML; paths are percent-encoded; the model card is read up to 1 MiB with `yaml.safe_load` and never through a symbolic link. |
-| Policy file (M1) | `--policy`, `MODELSENTRY_PICKLE_POLICY` | `yaml.safe_load` only, 1 MiB cap, strict schema; deny wins over allow, so a policy cannot accidentally allow a denied global through another spelling. |
+| GitHub Action (M5) | A pull request whose author wants it to pass | Models are recognised by content; `.env` and uv settings of the checkout are not used; git is told to report submodules even if `.gitmodules` says otherwise; links are not followed; what could not be checked is a high finding; an unclear base commit is an error; log lines cannot become runner commands; inputs reach the scripts as environment variables only; other actions are pinned by commit. |
+| Policy file (M1, M5) | `--policy`, `MODELSENTRY_PICKLE_POLICY` | `yaml.safe_load` only, 1 MiB cap, strict schema; own lists add to the built-in ones; deny wins over allow, so a policy cannot accidentally allow a denied global through another spelling. |
 | External scanners (M1) | `crosscheck` | Separate processes, argv list without a shell, timeout, temporary output directory; commands come from typed settings; versions pinned through `uvx`; not part of CI. |
 | Source code | PRs | ruff, mypy strict, bandit, Semgrep `p/python` + project rules, gitleaks, tests (A.4). |
 
@@ -74,6 +75,8 @@ release when the finding catalogue is written in M7).
   Scan untrusted models in a container or VM if that matters to you.
 - **Not analysed:** TensorFlow SavedModel (`MS-FMT-001`); LZ4-compressed joblib is
   reported but not decompressed; inside a compressed stream only pickles are analysed.
+- **A pull request can change the workflow and the policy file** that check it. Require a review
+  for both, for example with a `CODEOWNERS` file.
 - **GGUF tensor tables are not validated**, only metadata and templates.
 - **ONNX symlinks.** An external data path that stays inside the model directory but
   is a symbolic link leading out of it (CVE-2026-34447) is not detected.

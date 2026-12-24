@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Text files that start like `const x = ...` are no longer taken for protocol 0 pickles.
+- File names that are not valid UTF-8 no longer stop the table report.
 - The sandbox of `modelsentry mcp introspect` no longer shows the server the DNS servers and
   search domains of this machine.
 - Report tables no longer interpret text from scanned files as formatting. A file or member
@@ -18,6 +20,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Own policy files now add to the built-in pickle lists** instead of replacing them. Set
+  `replace_built_in: true` for the old behaviour.
+- Git LFS pointers are a high finding (`MS-SCAN-002`) instead of an unknown format.
 - Locations of `modelsentry mcp source` name the file and line (`server/app.py:9`). JSON reports
   have a new field `line` in every location.
 - `modelsentry evaluate` scores every corpus format (79 malicious, 56 benign samples).
@@ -27,6 +32,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M5: GitHub Action `action/`, which checks the models and MCP configurations of a pull request,
+  reports to code scanning and fails above a configured severity (ADR 0017), and the milestone
+  report.
+- M5: `modelsentry scan-changes` scans the files that differ from a commit.
+- M5: the policy file has the keys `fail_on`, `trusted_publishers` and `replace_built_in`.
 - M5: `--format sarif` and `--format markdown` for every command that reports findings, and
   `modelsentry bom`, which writes a CycloneDX 1.6 bill of materials of model files (ADR 0016).
   New runtime dependency: `cyclonedx-python-lib`.

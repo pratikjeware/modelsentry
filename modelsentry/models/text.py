@@ -19,3 +19,13 @@ def shorten(text: str, limit: int = _MAX_LENGTH) -> str:
     clipped = text[: limit + 1]
     printable = "".join(c if c.isprintable() else repr(c)[1:-1] for c in clipped)
     return printable if len(printable) <= limit else printable[: limit - 1] + "…"
+
+
+def printable(text: str) -> str:
+    r"""Escape what cannot be encoded: file names that are not UTF-8 contain surrogates.
+
+    Example:
+        >>> printable("a\udcff.pkl")
+        'a\\udcff.pkl'
+    """
+    return text.encode("utf-8", "backslashreplace").decode("utf-8")
