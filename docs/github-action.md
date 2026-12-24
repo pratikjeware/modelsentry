@@ -27,11 +27,11 @@ jobs:
         with:
           fetch-depth: 2   # the pull request and the branch it goes to
           lfs: true        # models are often stored in Git LFS
-      - uses: pratikjeware/modelsentry@main
+      - uses: pratikjeware/modelsentry@v1.0.0
 ```
 
-There is no release yet. Until 2026-12-24 the path was `pratikjeware/modelsentry/action`. Replace `main` with the full hash of a commit, so that the action
-cannot change unnoticed. The action runs on Linux and macOS.
+A tag can be moved. Replace `v1.0.0` with the full hash of its commit, so that the action cannot change
+unnoticed. Before version 1.0.0 the path was `pratikjeware/modelsentry/action`. The action runs on Linux and macOS.
 
 To block the merge, make the job a required check in the rules of the branch. Code scanning is
 free for public repositories; in others, set `upload-sarif: false` if you do not have it.

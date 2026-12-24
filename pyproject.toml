@@ -1,14 +1,15 @@
 [project]
-name = "modelsentry"
-version = "0.1.0.dev0"
+# "modelsentry" on PyPI is a different project (ADR 0020).
+name = "modelsentry-scanner"
+version = "1.0.0"
 description = "Supply-chain security scanner for AI model artifacts and MCP servers."
-readme = "README.md"
+dynamic = ["readme"]
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "Pratik Jeware" }]
 requires-python = ">=3.12,<3.13"
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Intended Audience :: Information Technology",
@@ -33,9 +34,12 @@ dependencies = [
 
 [project.scripts]
 modelsentry = "modelsentry.cli:app"
+# Lets `uvx modelsentry-scanner scan ...` work without naming the command.
+modelsentry-scanner = "modelsentry.cli:app"
 
 [project.urls]
 Homepage = "https://github.com/pratikjeware/modelsentry"
+Changelog = "https://github.com/pratikjeware/modelsentry/blob/main/CHANGELOG.md"
 Issues = "https://github.com/pratikjeware/modelsentry/issues"
 
 [dependency-groups]
@@ -73,8 +77,28 @@ sweep = [
 default-groups = ["dev", "sweep"]
 
 [build-system]
-requires = ["hatchling>=1.27"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=25.1"]
 build-backend = "hatchling.build"
+
+# The PyPI page is the README without the project plan. PyPI does not resolve relative links.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+end-before = "\n---\n\n# Project plan"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((docs/assets/[^)]+)\)'
+replacement = '](https://raw.githubusercontent.com/pratikjeware/modelsentry/v$HFPR_VERSION/\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#)([^)]+)\)'
+replacement = '](https://github.com/pratikjeware/modelsentry/blob/v$HFPR_VERSION/\1)'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\(#'
+replacement = '](https://github.com/pratikjeware/modelsentry#'
 
 [tool.hatch.build.targets.wheel]
 packages = ["modelsentry"]

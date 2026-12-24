@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Until 1.0.0, security fixes are made on `main`. After that, the latest release gets them.
+The latest release gets security fixes. Older versions do not.
 
 ## Reporting a vulnerability
 

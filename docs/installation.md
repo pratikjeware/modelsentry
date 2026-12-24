@@ -12,20 +12,19 @@
 ## Install the command
 
 ```bash
-uv tool install git+https://github.com/pratikjeware/modelsentry
+uv tool install modelsentry-scanner
 modelsentry --version
 ```
 
 Expected output:
 
 ```text
-modelsentry 0.1.0.dev0
+modelsentry 1.0.0
 ```
 
-To try it without installing:
-`uvx --from git+https://github.com/pratikjeware/modelsentry modelsentry --help`.
+To try it without installing: `uvx modelsentry-scanner scan model.pt`.
 
-!!! warning "Not on PyPI yet"
+!!! warning "Mind the name"
     The PyPI package called `modelsentry` is a different project that watches models in production.
     Do not install it for this one. Both use the command and the Python package `modelsentry`, so do not
     put them into the same environment.

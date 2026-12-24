@@ -70,7 +70,7 @@ The JSON report (`--format json`) has this shape (shortened to one finding):
 ```json
 {
   "schema_version": 1,
-  "tool": {"name": "modelsentry", "version": "0.1.0.dev0"},
+  "tool": {"name": "modelsentry", "version": "1.0.0"},
   "results": [
     {
       "path": "corpus/generated/malicious/torch-zip/MAL-PT-001_posix-system.pt",

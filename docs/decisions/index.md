@@ -25,3 +25,4 @@ new ADR that supersedes the old one.
 | [0017](0017-policy-and-github-action.md) | Policy file, scanning changes and the GitHub Action | Accepted |
 | [0018](0018-research-sweep.md) | Tools for the research sweep | Accepted |
 | [0019](0019-release-1-0.md) | Releasing 1.0.0 | Accepted |
+| [0020](0020-package-name.md) | The name on PyPI | Accepted |
