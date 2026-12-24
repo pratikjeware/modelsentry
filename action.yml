@@ -1,7 +1,6 @@
 name: ModelSentry
-description: >-
-  Checks the model files and MCP configurations that a pull request changes, and fails if it
-  finds code execution, unsafe files or suspicious packages.
+# GitHub Marketplace requires this file in the root and a description under 125 characters.
+description: Find code execution in AI model files and risky MCP server packages in pull requests.
 author: Pratik Jeware
 branding:
   icon: shield
@@ -43,7 +42,7 @@ runs:
     - name: Install ModelSentry
       shell: bash
       # Not in the checked-out repository, whose uv settings belong to the pull request.
-      working-directory: ${{ github.action_path }}/..
+      working-directory: ${{ github.action_path }}
       env:
         UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/modelsentry/venv
       run: uv sync --quiet --locked --no-dev --no-editable --python 3.12
@@ -52,7 +51,7 @@ runs:
       id: scan
       shell: bash
       env:
-        ACTION_PATH: ${{ github.action_path }}
+        ACTION_PATH: ${{ github.action_path }}/action
         WORK: ${{ runner.temp }}/modelsentry
         INPUT_BASE: ${{ inputs.base }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
