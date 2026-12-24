@@ -152,7 +152,7 @@ modelsentry/            package
     policies/           pickle allow/deny lists, Keras names, known chat templates
   mcp/                  MCP configurations, packages and tool definitions (M3)
   yara/                 YARA engine and built-in rules (M2)
-  report/               table, JSON and Markdown reports (M1)
+  report/               table, JSON, SARIF, Markdown and CycloneDX reports (M1, M5)
 rules/semgrep/          project Semgrep rules + rule tests
 corpus/mcp_servers/     small MCP servers to test against, run only in the sandbox
 tests/semgrep/          examples for the rules in modelsentry/mcp/semgrep/

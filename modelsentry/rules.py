@@ -949,6 +949,12 @@ RULES: tuple[Rule, ...] = (
 RULES_BY_ID = {rule.rule_id: rule for rule in RULES}
 
 
+def rule_url(rule: Rule) -> str:
+    """Web address of the reference page for ``rule``."""
+    base = "https://github.com/pratikjeware/modelsentry/blob/main/docs/reference/findings"
+    return f"{base}/{rule.doc_path}"
+
+
 def rule_page(rule: Rule) -> str:
     """Render the Markdown reference page for ``rule``.
 

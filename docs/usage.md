@@ -2,11 +2,11 @@
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
 
-| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `mcp monitor`, `mcp verify`, `evaluate`, `crosscheck` | `corpus` commands, `mcp introspect`, `mcp pin` | `mcp list` |
+| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `mcp monitor`, `mcp verify`, `evaluate`, `crosscheck` | `corpus` commands, `bom`, `mcp introspect`, `mcp pin` | `mcp list` |
 |---|---|---|---|
 | `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success | Success |
 | `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees / a server has no pin or could not be observed completely | Expected failure (message logged) | A server entry could not be understood |
-| `2` | Invalid usage or configuration (bad option, missing path, invalid policy, Semgrep missing or failed) | Invalid usage, or the server could not be asked or pinned | Invalid usage, or not an MCP configuration |
+| `2` | Invalid usage or configuration (bad option, missing path, invalid policy, Semgrep missing or failed) | Invalid usage, a model could not be read, or the server could not be asked or pinned | Invalid usage, or not an MCP configuration |
 
 ## Global options
 
@@ -39,7 +39,7 @@ the analyzer and one from a rule.
 | Option | Default | Effect |
 |---|---|---|
 | `PATHS...` | required | Files or directories. |
-| `--format [table\|json]` | `table` | Report format. |
+| `--format [table\|json\|sarif\|markdown]` | `table` | Report format, see [Report formats](#report-formats). |
 | `--output PATH` | stdout | Write the report to a file. |
 | `--fail-on SEVERITY` | `high` | Exit with code 1 if any finding is at least this severe (`info`, `low`, `medium`, `high`, `critical`). |
 
@@ -84,7 +84,8 @@ The JSON report (`--format json`) has this shape (shortened to one finding):
           "location": {
             "path": "corpus/generated/malicious/torch-zip/MAL-PT-001_posix-system.pt",
             "member": "archive/data.pkl",
-            "offset": 322
+            "offset": 322,
+            "line": null
           },
           "evidence": {
             "global": "posix.system",
@@ -97,6 +98,58 @@ The JSON report (`--format json`) has this shape (shortened to one finding):
       ]
     }
   ]
+}
+```
+
+### Report formats
+
+`scan` and every `mcp` command with `--format` offer the same formats.
+
+| Format | Use |
+|---|---|
+| `table` | Reading in a terminal. |
+| `json` | Your own scripts, see above. |
+| `sarif` | [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) for GitHub code scanning and other viewers. Start the command in the root of the repository, so that the paths in the report match. |
+| `markdown` | Pull request comments and job summaries. The worst findings come first; at most 500 are listed. |
+
+In SARIF, critical and high findings have the level `error`, medium ones `warning` and the
+others `note`. GitHub takes the severity it displays from the rule and not from the single
+finding, so it can differ for rules whose severity varies. The message always starts with the
+severity of the finding.
+
+## `modelsentry bom`
+
+Writes an AI bill of materials: a [CycloneDX 1.6](https://cyclonedx.org/docs/1.6/json/) JSON
+document that lists every model file with its SHA-256 hash, size, format, declared licence and
+findings. Files that are not models are left out.
+
+| Option | Default | Effect |
+|---|---|---|
+| `PATHS...` | required | Files or directories. |
+| `--source TEXT` | | Address the files were obtained from. It is recorded for every file. |
+| `--output PATH` | stdout | Write the document to a file. |
+
+The licence is read from the `README.md` next to the file, where the Hugging Face Hub keeps
+it. It is what the publisher claims. Findings appear under `vulnerabilities`. They do not
+change the exit code, so use `scan` as the gate; exit code 2 means that a file could not be
+read.
+
+```console
+$ uv run modelsentry bom models/ --source https://huggingface.co/acme/tiny --output bom.json
+INFO modelsentry.cli: 1 model file(s), 1 other file(s)
+```
+
+An entry in the document (shortened):
+
+```json
+{
+  "type": "machine-learning-model",
+  "name": "models/model.pt",
+  "version": "sha256:1df0a57f...",
+  "hashes": [{"alg": "SHA-256", "content": "1df0a57f..."}],
+  "licenses": [{"license": {"id": "Apache-2.0", "acknowledgement": "declared"}}],
+  "externalReferences": [{"type": "distribution", "url": "https://huggingface.co/acme/tiny"}],
+  "properties": [{"name": "modelsentry:format", "value": "torch-zip"}]
 }
 ```
 
@@ -355,8 +408,8 @@ $ uv run modelsentry mcp source ./my-server
 ┏━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ Severity ┃ Rule        ┃ Location            ┃ Message                                           ┃
 ┡━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
-│ high     │ MCP-SRC-001 │ my-server:server.py │ server.py line 9: a tool argument reaches a shell │
-│          │             │                     │ command or is executed as code                    │
+│ high     │ MCP-SRC-001 │ my-server/server.py │ server.py line 9: a tool argument reaches a shell │
+│          │             │ :9                  │ command or is executed as code                    │
 └──────────┴─────────────┴─────────────────────┴───────────────────────────────────────────────────┘
 ```
 

@@ -123,6 +123,16 @@ class Scanner:
         return [self.scan_file(path) for path in iter_files(paths)]
 
 
+def is_analysed(result: ScanResult) -> bool:
+    """Whether an analyzer looked at the file, or should have (a file it could not read).
+
+    ``False`` for files that are no models, whose only finding says so. It depends on the
+    content and never on the file name, which an attacker chooses.
+    """
+    rule_ids = {finding.rule_id for finding in result.findings}
+    return rule_ids != {FMT_NOT_ANALYSED.rule_id}
+
+
 def iter_files(paths: Iterable[Path]) -> Iterator[Path]:
     """Yield each path; for directories, every regular file below them in sorted order.
 

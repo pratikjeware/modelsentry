@@ -27,6 +27,8 @@ git clone https://github.com/pratikjeware/modelsentry.git && cd modelsentry
 uv sync
 uv run modelsentry scan path/to/model.pt            # table; exit 1 on high/critical
 uv run modelsentry scan models/ --format json --output report.json
+uv run modelsentry scan models/ --format sarif --output report.sarif  # for code scanning
+uv run modelsentry bom models/ --output bom.json    # AI bill of materials (CycloneDX)
 uv run modelsentry corpus build --out corpus/generated
 uv run modelsentry evaluate --dir corpus/generated  # recall / false positives on the corpus
 
@@ -61,6 +63,8 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
   Semgrep (`source`), the definitions of a running server, asked in a Docker sandbox without
   network (`introspect`), hidden instructions and shadowing in them (`check`), what a server
   does when its tools are called (`monitor`), and changes after you approved it (`pin`, `verify`).
+- Reports as table, JSON, Markdown or SARIF 2.1.0, and `modelsentry bom`: a CycloneDX 1.6 bill of
+  materials with the hash, format, declared licence and findings of every model.
 - `modelsentry evaluate` (recall and false positives against `labels.csv`, a CI gate)
   and `modelsentry crosscheck` (agreement with picklescan, modelscan and fickling).
 - `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
@@ -235,6 +239,7 @@ modelsentry/
 │   │   ├── template_library.py    # hashes of published templates (M2)
 │   │   ├── onnx_scan.py           # protobuf walker (M2)
 │   │   ├── safetensors_scan.py    # header validation (M2)
+│   │   ├── provenance.py          # hash and declared licence for the AI-BOM (M5)
 │   │   └── external.py            # modelscan / fickling / picklescan wrappers
 │   ├── mcp/
 │   │   ├── config_parse.py        # claude_desktop_config.json, .mcp.json, cursor mcp.json
@@ -420,7 +425,7 @@ rule Pickle_Dangerous_Import_OS_System
 ---
 
 ### M5 — Reporting, AI-BOM & GitHub Action (Week 8)
-- [ ] Reporters: rich TTY, JSON, Markdown, **SARIF** (findings show in GitHub Security tab), **CycloneDX ML-BOM** (model components: name, hash, format, source, licence, findings).
+- [x] Reporters: rich TTY, JSON, Markdown, **SARIF** (findings show in GitHub Security tab), **CycloneDX ML-BOM** (model components: name, hash, format, source, licence, findings). Implementation: `modelsentry/report/`, `modelsentry bom` (ADR 0016).
 - [ ] `action/action.yml`: scans changed model files & MCP configs on PR; fails above configured severity.
 - [ ] `--policy` file (fail_on: high; allowlisted imports; trusted publishers).
 

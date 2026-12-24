@@ -116,7 +116,7 @@ flowchart LR
     yara["yara/engine.py<br/>+ yara/rules/*.yar"]
     findings["findings.py<br/>Severity, Finding, ScanResult"]
     catalog["rules.py<br/>finding catalogue"]
-    report["report/<br/>table, JSON, Markdown"]
+    report["report/<br/>table, JSON, SARIF,<br/>Markdown, CycloneDX"]
     eval["evaluate.py<br/>recall / FPR vs labels.csv"]
     tools[["picklescan / modelscan / fickling<br/>(separate processes)"]]
 
@@ -172,7 +172,8 @@ flowchart LR
 | `modelsentry/mcp/visible_text.py` | Finds invisible characters and normalises text for matching. |
 | `modelsentry/mcp/description_rules.py`, `shadowing.py` | Rules for one definition, and for servers that interfere with each other (ADR 0009). |
 | `modelsentry/evaluate.py` | Verifies a corpus and scores the scanner against `labels.csv`. |
-| `modelsentry/report/` | Rich tables, the JSON report (schema version 1), the cross-check Markdown report. |
+| `modelsentry/models/provenance.py` | Hash, size and declared licence of a model file, for the bill of materials (M5). |
+| `modelsentry/report/` | Rich tables, JSON (schema version 1), SARIF, Markdown, and the CycloneDX bill of materials (M5, ADR 0016). |
 
 ## Data flow: `scan`
 

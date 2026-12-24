@@ -1,9 +1,61 @@
-"""Markdown reports: the cross-check disagreement report."""
+"""Markdown reports: findings, and the cross-check disagreement report."""
 
+import re
 from collections import Counter
 from collections.abc import Sequence
 
+from modelsentry.findings import ScanResult, Severity
 from modelsentry.models.external import Comparison, Verdict
+from modelsentry.rules import RULES_BY_ID, rule_url
+
+MAX_ROWS = 500
+"""Rows of the findings table; GitHub cuts off job summaries above 1 MiB."""
+_BACKTICKS = re.compile(r"`+")
+
+
+def findings_markdown(results: Sequence[ScanResult]) -> str:
+    """Render findings for a pull request comment or a job summary, the worst first.
+
+    Args:
+        results: Results in scan order.
+
+    Returns:
+        Markdown text ending with a newline.
+    """
+    findings = sorted(
+        (finding for result in results for finding in result.findings),
+        key=lambda finding: finding.severity.rank,
+        reverse=True,
+    )
+    counts = Counter(finding.severity for finding in findings)
+    summary = ", ".join(f"{counts[s]} {s}" for s in reversed(Severity) if counts[s])
+    lines = [
+        "# ModelSentry report",
+        "",
+        f"Checked: {len(results)}. Findings: {summary or 'none'}.",
+    ]
+    if findings:
+        lines += ["", "| Severity | Rule | Location | Message |", "|---|---|---|---|"]
+        lines += [
+            f"| {f.severity} | [{f.rule_id}]({rule_url(RULES_BY_ID[f.rule_id])}) "
+            f"| {_literal(str(f.location))} | {_literal(f.message)} |"
+            for f in findings[:MAX_ROWS]
+        ]
+    if len(findings) > MAX_ROWS:
+        lines += ["", f"{len(findings) - MAX_ROWS} more findings are not shown."]
+    return "\n".join(lines) + "\n"
+
+
+def _literal(text: str) -> str:
+    """A code span for a table cell.
+
+    The text quotes scanned files. In a code span it cannot add links, images, HTML or
+    mentions, provided the span has more backticks around it than any run inside.
+    """
+    line = " ".join(text.encode("utf-8", "backslashreplace").decode("utf-8").split())
+    longest = max((len(run) for run in _BACKTICKS.findall(line)), default=0)
+    fence = "`" * (longest + 1)
+    return f"{fence} {_cell(line)} {fence}"
 
 
 def crosscheck_markdown(

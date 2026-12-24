@@ -105,4 +105,6 @@ reports reaching one of its own as a finding.
 | System calls recorded by `mcp monitor`, per run | 128 MiB (more is an error, exit 1) | `modelsentry.mcp.introspect.MAX_TRACE_BYTES` |
 | Source file searched by `mcp source` | 5 MB (a larger file is a finding) | `modelsentry.mcp.static_source.MAX_FILE_BYTES` |
 | Wait for each step of a registry request | 20 s (then an error, exit 1) | `modelsentry.mcp.registry.TIMEOUT_SECONDS` |
+| Model card read for the licence in `bom` | 1 MiB (the rest is ignored) | `modelsentry.models.provenance.MAX_CARD_BYTES` |
+| Findings listed in a Markdown report | 500 (the number of omitted ones is stated) | `modelsentry.report.markdown.MAX_ROWS` |
 | YARA matching time per stream | 30 s | `modelsentry/yara/engine.py` |
