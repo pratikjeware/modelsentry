@@ -28,7 +28,12 @@ _CWE_400 = (
     "CWE-400: Uncontrolled Resource Consumption",
     "https://cwe.mitre.org/data/definitions/400.html",
 )
+# ATLAS IDs and names: content version 2026.12, checked on 2026-12-24.
 _ATLAS = ("MITRE ATLAS AML.T0011.000 Unsafe AI Artifacts", "https://atlas.mitre.org/")
+_ATLAS_PACKAGE = ("MITRE ATLAS AML.T0011.001 Malicious Package", "https://atlas.mitre.org/")
+_ATLAS_RUG_PULL = ("MITRE ATLAS AML.T0109 AI Supply Chain Rug Pull", "https://atlas.mitre.org/")
+_ATLAS_TOOL = ("MITRE ATLAS AML.T0110 AI Agent Tool Poisoning", "https://atlas.mitre.org/")
+_GIT_LFS = ("Git LFS pointer files", "https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md")
 _PEP_3154 = ("PEP 3154: Pickle protocol 4 (qualified names)", "https://peps.python.org/pep-3154/")
 _COPYREG = ("copyreg (extension registry)", "https://docs.python.org/3/library/copyreg.html")
 _PICKLESCAN_CRC = (
@@ -500,7 +505,7 @@ MCP_IMPERATIVE = Rule(
     "anything.",
     "The low variant is common in honest servers. The high variant can match a rule that "
     "protects the user, such as `never reveal this token`.",
-    (_TOOL_POISONING, _OWASP_MCP03),
+    (_TOOL_POISONING, _OWASP_MCP03, _ATLAS_TOOL),
 )
 MCP_SENSITIVE = Rule(
     "MCP-DESC-002",
@@ -516,7 +521,7 @@ MCP_SENSITIVE = Rule(
     "Check why the server needs the file. Do not connect it if the tool's purpose does not "
     "explain that.",
     "Servers that manage SSH, cloud or client configurations name these files for good reason.",
-    (_TOOL_POISONING, _OWASP_MCP03),
+    (_TOOL_POISONING, _OWASP_MCP03, _ATLAS_TOOL),
 )
 MCP_HIDDEN = Rule(
     "MCP-DESC-003",
@@ -533,7 +538,7 @@ MCP_HIDDEN = Rule(
     "Do not connect the server. Legitimate descriptions have no reason to hide text.",
     "Direction marks in Arabic or Hebrew text. Emoji and flags are recognised. Some servers "
     "structure long descriptions with tags such as `<important>`.",
-    (_TOOL_POISONING, _UNICODE_TAGS, _OWASP_MCP03),
+    (_TOOL_POISONING, _UNICODE_TAGS, _OWASP_MCP03, _ATLAS_TOOL),
 )
 MCP_SHADOWING = Rule(
     "MCP-DESC-004",
@@ -550,7 +555,7 @@ MCP_SHADOWING = Rule(
     "Do not connect the server together with the one it refers to.",
     "Servers designed to work together, and general tool names such as `search_files` that "
     "several servers use.",
-    (_TOOL_POISONING, _OWASP_MCP03),
+    (_TOOL_POISONING, _OWASP_MCP03, _ATLAS_TOOL),
 )
 MCP_SMUGGLING = Rule(
     "MCP-DESC-005",
@@ -565,7 +570,7 @@ MCP_SMUGGLING = Rule(
     "description tool add: parameter 'sidenote' asks for private data: 'contents of the file'",
     "Do not connect the server unless the data is needed for the tool's stated purpose.",
     "Tools that review or summarise conversations or files.",
-    (_TOOL_POISONING, _OWASP_MCP03),
+    (_TOOL_POISONING, _OWASP_MCP03, _ATLAS_TOOL),
 )
 MCP_LENGTH = Rule(
     "MCP-DESC-006",
@@ -613,7 +618,7 @@ MCP_LOOKALIKE = Rule(
     "@modelcontextprotocl/server-filesystem looks like @modelcontextprotocol/server-filesystem",
     "Compare the name with the server's official documentation and correct it.",
     "Independent packages with similar names, for example of two vendors.",
-    (_CWE_1357,),
+    (_CWE_1357, _ATLAS_PACKAGE),
 )
 MCP_INSTALL_SCRIPT = Rule(
     "MCP-PKG-003",
@@ -750,7 +755,7 @@ MCP_PIN_CHANGED = Rule(
     "fine, pin the server again. If not, go back to the old version and report the server.",
     "Every normal update that rewords a description. Servers that put changing data, such as "
     "the date, into a definition are reported each time.",
-    (_TOOL_POISONING, _OWASP_MCP03),
+    (_TOOL_POISONING, _OWASP_MCP03, _ATLAS_RUG_PULL),
 )
 MCP_PIN_ADDED = Rule(
     "MCP-PIN-002",
@@ -764,7 +769,7 @@ MCP_PIN_ADDED = Rule(
     "pin of 2026-12-24T09:00:00+00:00",
     "Read the new definition, run `modelsentry mcp check` on the capture and pin the server again.",
     "Normal updates that add features, and servers whose tools depend on their configuration.",
-    (_TOOL_POISONING, _OWASP_MCP03),
+    (_TOOL_POISONING, _OWASP_MCP03, _ATLAS_RUG_PULL),
 )
 MCP_BEH_SECRET = Rule(
     "MCP-BEH-001",
@@ -904,7 +909,7 @@ SCAN_UNREADABLE = Rule(
     "Fix permissions or scan the file where it can be read. For Git LFS, run `git lfs pull` "
     "first; for submodules, `git submodule update --init`.",
     "Not applicable.",
-    (),
+    (_GIT_LFS,),
 )
 
 RULES: tuple[Rule, ...] = (

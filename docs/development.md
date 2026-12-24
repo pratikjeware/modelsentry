@@ -155,7 +155,7 @@ modelsentry/            package
   yara/                 YARA engine and built-in rules (M2)
   report/               table, JSON, SARIF, Markdown and CycloneDX reports (M1, M5)
 sweep/                  research sweep: collectors, database, analysis notebook (M6)
-action/                 GitHub Action: action.yml and its two scripts (M5)
+action.yml action/      GitHub Action and its two scripts (M5)
 rules/semgrep/          project Semgrep rules + rule tests
 corpus/mcp_servers/     small MCP servers to test against, run only in the sandbox
 tests/semgrep/          examples for the rules in modelsentry/mcp/semgrep/

@@ -107,6 +107,7 @@ nav:
           - "MS-SCAN-001": reference/findings/MS-SCAN-001.md
           - "MS-SCAN-002": reference/findings/MS-SCAN-002.md
   - Development: development.md
+  - Releasing: releasing.md
   - Decisions:
       - decisions/index.md
       - "0001 Tooling and quality gates": decisions/0001-tooling-and-quality-gates.md
@@ -127,6 +128,7 @@ nav:
       - "0016 SARIF and CycloneDX reports": decisions/0016-report-formats.md
       - "0017 Policy file and GitHub Action": decisions/0017-policy-and-github-action.md
       - "0018 Research sweep": decisions/0018-research-sweep.md
+      - "0019 Releasing 1.0.0": decisions/0019-release-1-0.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md

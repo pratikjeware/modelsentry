@@ -5,11 +5,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
 
-ACTION = Path(__file__).resolve().parents[1] / "action"
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS = ROOT / "action"
 BAD = b"\x80\x02cos\nsystem\nX\x01\x00\x00\x00x\x85R."
 
 
@@ -51,7 +53,7 @@ def script(
     runner = {
         "PATH": os.environ["PATH"],
         "HOME": str(repo.parent),
-        "ACTION_PATH": str(ACTION),
+        "ACTION_PATH": str(SCRIPTS),
         "WORK": str(work),
         "GITHUB_EVENT_NAME": event,
         "GITHUB_BASE_REF": "main" if event.startswith("pull_request") else "",
@@ -60,7 +62,7 @@ def script(
         "GITHUB_STEP_SUMMARY": str(work / "summary.md"),
     }
     return subprocess.run(
-        [str(ACTION / name)],
+        [str(SCRIPTS / name)],
         cwd=repo,
         env=runner | env,
         check=False,
@@ -136,8 +138,29 @@ def test_inputs_reach_the_command(merge: Path) -> None:
     assert not (merge.parent / "work" / "output").exists()
 
 
+def metadata() -> dict[str, Any]:
+    loaded: dict[str, Any] = yaml.safe_load((ROOT / "action.yml").read_text("utf-8"))
+    return loaded
+
+
+def test_the_marketplace_accepts_the_metadata() -> None:
+    # One metadata file, in the root, with a short description (ADR 0019).
+    tracked = git(ROOT, "ls-files", "*action.yml", "*action.yaml").splitlines()
+    assert tracked == ["action.yml"]
+    action = metadata()
+    assert len(action["description"]) < 125
+    assert set(action["branding"]) == {"icon", "color"}
+
+
+def test_the_scan_step_finds_its_scripts() -> None:
+    scan = next(step for step in metadata()["runs"]["steps"] if step.get("id") == "scan")
+    folder = scan["env"]["ACTION_PATH"].replace("${{ github.action_path }}", str(ROOT))
+    assert Path(folder) == SCRIPTS
+    assert (SCRIPTS / "scan.sh").is_file()
+
+
 def test_every_action_is_pinned_and_no_input_is_pasted_into_a_script() -> None:
-    steps = yaml.safe_load((ACTION / "action.yml").read_text("utf-8"))["runs"]["steps"]
+    steps = metadata()["runs"]["steps"]
     for step in steps:
         if "uses" in step:
             assert len(step["uses"].partition("@")[2]) == 40

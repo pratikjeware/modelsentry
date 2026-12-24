@@ -128,14 +128,14 @@ jobs:
           git add demo && git commit -qm "malicious model"
           git tag malicious && git checkout -q HEAD^1
       - name: The benign model passes
-        uses: ./action
+        uses: ./
         with:
           base: HEAD^1
           upload-sarif: "false"
       - run: git checkout -q malicious
       - name: The malicious model fails
         id: malicious
-        uses: ./action
+        uses: ./
         # The next step requires this failure.
         continue-on-error: true
         with:
@@ -161,7 +161,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: ./action
+      - uses: ./
 
   security:
     name: Security scans

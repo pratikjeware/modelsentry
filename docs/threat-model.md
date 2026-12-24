@@ -1,7 +1,7 @@
 # Threat model
 
-Scope: ModelSentry as of M2 (corpus generator, model scanner, CLI and CI) plus the assumptions every
-later milestone inherits. The model is revisited at each milestone.
+Scope: ModelSentry as prepared for 1.0.0: the model scanner, the MCP commands, the GitHub Action, the sample
+corpus, the research sweep and the release process. Last reviewed on 2026-12-24 (M7).
 
 ## Assets
 
@@ -14,8 +14,8 @@ later milestone inherits. The model is revisited at each milestone.
 
 ## Actors
 
-- **Malicious artifact author**: publishes poisoned models or MCP servers (in scope
-  from M1; simulated by the corpus now).
+- **Malicious artifact author**: publishes poisoned models or MCP servers (simulated
+  by the corpus and by `corpus/mcp_servers/`).
 - **Malicious contributor / compromised dependency**: tries to slip executable
   samples, secrets or a weakened gate into the repository.
 - **Curious user** running the CLI on hostile directories (e.g. a tampered corpus).
@@ -36,6 +36,7 @@ later milestone inherits. The model is revisited at each milestone.
 | Policy file (M1, M5) | `--policy`, `MODELSENTRY_PICKLE_POLICY` | `yaml.safe_load` only, 1 MiB cap, strict schema; own lists add to the built-in ones; deny wins over allow, so a policy cannot accidentally allow a denied global through another spelling. |
 | External scanners (M1) | `crosscheck` | Separate processes, argv list without a shell, timeout, temporary output directory; commands come from typed settings; versions pinned through `uvx`; not part of CI. |
 | Research sweep (M6) | Public models and MCP packages, and the answers of the Hub and the registries | Models are scanned like any file and deleted. Packages are installed in a container that sees one empty directory, without running their code, and only with an exact version, so that a listing cannot smuggle in a URL or an option. Links that lead out of the installation are not followed. Servers start in the sandbox without a network. Results stay in a local file (ADR 0018). |
+| Release (M7) | A package on PyPI that did not come from `main`, or somebody else's package under a name we document | Only a published GitHub release starts the upload; the commit must be in `main` and the tag must match the version; PyPI trusts the workflow, so there is no token; the job that builds cannot upload; no installation from PyPI is documented before the package exists (ADR 0019). |
 | Source code | PRs | ruff, mypy strict, bandit, Semgrep `p/python` + project rules, gitleaks, tests (A.4). |
 
 ## STRIDE
@@ -55,14 +56,19 @@ later milestone inherits. The model is revisited at each milestone.
 
 ## MITRE ATLAS mapping
 
-The corpus simulates **AML.T0010 AI Supply Chain Compromise**, sub-technique
-**AML.T0010.003 Model**, leading to **AML.T0011 User Execution**, sub-technique
-**AML.T0011.000 Unsafe AI Artifacts**. IDs and names were checked on 2026-12-05
-against `dist/ATLAS.yaml` in [mitre-atlas/atlas-data](https://github.com/mitre-atlas/atlas-data)
-(that file is marked deprecated upstream, so re-check against the current data
-release when the finding catalogue is written in M7).
+IDs and names were checked on 2026-12-24 against content version 2026.12 of
+[mitre-atlas/atlas-data](https://github.com/mitre-atlas/atlas-data).
 
-## Residual risks (M2)
+| Technique | What ModelSentry looks for | Findings |
+|---|---|---|
+| **AML.T0010.003** Supply Chain Compromise: Model Repository | Dangerous models before they are loaded | `MS-*` |
+| **AML.T0011.000** User Execution: Unsafe AI Artifacts | Code that runs when a model is loaded | `MS-PKL-*`, `MS-KER-*`, `MS-TPL-*` |
+| **AML.T0010.005** Supply Chain Compromise: AI Agent Tool | Dangerous MCP servers before they are connected | `MCP-*` |
+| **AML.T0011.001** User Execution: Malicious Package | Look-alike names, install scripts, known malware | `MCP-PKG-002`, `MCP-PKG-003`, `MCP-PKG-004` |
+| **AML.T0110** AI Agent Tool Poisoning | Hidden instructions and interference between servers | `MCP-DESC-001` to `005` |
+| **AML.T0109** AI Supply Chain Rug Pull | Definitions that change after approval | `MCP-PIN-001`, `MCP-PIN-002` |
+
+## Residual risks
 
 - **Allow-listed gadgets.** A global on the allow list that can be abused (for
   example a class whose `__setstate__` does more than its name suggests) is not

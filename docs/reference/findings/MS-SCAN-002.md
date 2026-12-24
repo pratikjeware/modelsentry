@@ -26,4 +26,4 @@ Not applicable.
 
 ## References
 
-None.
+- [Git LFS pointer files](https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md)

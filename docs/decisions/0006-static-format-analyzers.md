@@ -53,7 +53,7 @@ Facts were checked on 2026-12-23 against the sources: ggml `docs/gguf.md`
 
 - No scanned byte reaches a third-party model loader. The remaining native parsers
   are `h5py` (HDF5) and `yara-python`; both run in-process, which the
-  [threat model](../threat-model.md#residual-risks-m2) lists as a residual risk.
+  [threat model](../threat-model.md#residual-risks) lists as a residual risk.
 - We maintain the parsers. Tests compare them with the reference packages, so a
   schema change shows up when the development dependencies are upgraded.
 - The GGUF tensor table is not validated, and TensorFlow SavedModel is not analysed.

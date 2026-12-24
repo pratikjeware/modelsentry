@@ -373,10 +373,9 @@ another, so the sample is less varied than its size suggests.
 | `MCP-DESC-002` | 5 | The text names a client configuration such as `mcp.json`, the server's own credential file, or a folder it refuses to read |
 | `MCP-DESC-005` | 2 | A parameter description mentions a key without asking for it |
 | `MCP-DESC-003` | 1 | The text explains the comment marker `<!--` |
-| `MCP-SRC-001` | 1 | **Real:** a tool argument reaches a shell command unchecked |
+| Withheld until it is fixed | 1 | **Real:** reported privately to the maintainer |
 
-The last one looks like a vulnerability, not an attack. It was found by reading the code and was not
-tried out.
+The last one looks like a vulnerability, not an attack. It was not tried out.
 
 Two more servers were first reported for sending their environment over the network (`MCP-SRC-003`).
 One only read single variables through another name for `process.env`, the other wrote to its own
