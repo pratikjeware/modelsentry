@@ -50,7 +50,7 @@ def test_matches_become_findings(tmp_path: Path) -> None:
     assert result.artifact_format == "mcp-source"
     assert (finding.rule_id, finding.severity) == ("MCP-SRC-001", Severity.HIGH)
     assert finding.message == "src/a.js line 3: bad"
-    assert str(finding.location) == f"{tmp_path}:src/a.js"
+    assert str(finding.location) == f"{tmp_path}/src/a.js:3"
 
 
 def test_unsearched_files_are_reported(tmp_path: Path) -> None:

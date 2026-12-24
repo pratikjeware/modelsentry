@@ -18,6 +18,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Locations of `modelsentry mcp source` name the file and line (`server/app.py:9`). JSON reports
+  have a new field `line` in every location.
 - `modelsentry evaluate` scores every corpus format (79 malicious, 56 benign samples).
 - Files of unknown type are tried as every format without a magic number at offset 0
   (ONNX, HDF5 behind a user block, prefixed zip, protocol 0/1 pickle), and all matches are
@@ -25,6 +27,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M5: `--format sarif` and `--format markdown` for every command that reports findings, and
+  `modelsentry bom`, which writes a CycloneDX 1.6 bill of materials of model files (ADR 0016).
+  New runtime dependency: `cyclonedx-python-lib`.
 - M4: `modelsentry mcp monitor` runs a server in the sandbox under `strace`, calls its tools with
   made-up arguments and reports secrets it opens, connections it attempts, shells it starts and
   files it writes (`MCP-BEH-001`..`004`, ADR 0015). New image `Dockerfile.sandbox`, new test

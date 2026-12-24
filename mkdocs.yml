@@ -122,6 +122,7 @@ nav:
       - "0013 Sandboxed introspection": decisions/0013-sandboxed-introspection.md
       - "0014 Pinned definitions": decisions/0014-pinned-definitions.md
       - "0015 Watching running servers": decisions/0015-behaviour-monitoring.md
+      - "0016 SARIF and CycloneDX reports": decisions/0016-report-formats.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md

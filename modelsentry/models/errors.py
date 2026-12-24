@@ -30,3 +30,7 @@ class StreamReadError(AnalyzerError):
 
 class ExternalToolError(AnalyzerError):
     """An external cross-check tool produced output that could not be interpreted."""
+
+
+class ProvenanceError(ModelSentryError):
+    """A model file cannot be read to describe it in a bill of materials."""

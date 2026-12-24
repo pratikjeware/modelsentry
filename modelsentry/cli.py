@@ -6,7 +6,7 @@ result. Exit codes:
 * ``corpus`` commands: 0 success, 1 expected failure (message logged), 2 usage error;
 * ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
   an MCP configuration;
-* ``mcp introspect`` and ``mcp pin``: 0 success, 2 failure or usage error;
+* ``bom``, ``mcp introspect`` and ``mcp pin``: 0 success, 2 failure or usage error;
 * ``scan``, ``mcp audit``, ``mcp check``, ``mcp source``, ``mcp monitor``, ``mcp verify``,
   ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or above
   ``--fail-on`` / gate failed / something was not checked, 2 usage or
@@ -51,10 +51,13 @@ from modelsentry.mcp.shadowing import analyse_servers
 from modelsentry.mcp.static_source import scan_source
 from modelsentry.models.external import crosscheck, default_tools
 from modelsentry.models.policy import default_policy, load_policy
-from modelsentry.models.scanner import Scanner
+from modelsentry.models.provenance import describe
+from modelsentry.models.scanner import Scanner, is_analysed
 from modelsentry.models.text import shorten
+from modelsentry.report.cyclonedx import models_bom
 from modelsentry.report.json_out import scan_json
-from modelsentry.report.markdown import crosscheck_markdown
+from modelsentry.report.markdown import crosscheck_markdown, findings_markdown
+from modelsentry.report.sarif import scan_sarif
 from modelsentry.report.tty import evaluation_table, findings_table, servers_table
 from modelsentry.rules import RULES, index_page, rule_page
 
@@ -88,11 +91,19 @@ _ExistingPaths = Annotated[
 
 
 class OutputFormat(StrEnum):
-    """Report formats of ``modelsentry scan``."""
+    """Report formats of every command that reports findings."""
 
     TABLE = "table"
     JSON = "json"
+    SARIF = "sarif"
+    MARKDOWN = "markdown"
 
+
+_RENDERERS = {
+    OutputFormat.JSON: scan_json,
+    OutputFormat.SARIF: scan_sarif,
+    OutputFormat.MARKDOWN: findings_markdown,
+}
 
 _Configs = Annotated[
     list[Path], typer.Argument(exists=True, dir_okay=False, help="Client configuration files.")
@@ -235,9 +246,37 @@ def scan(
     rendered or executed.
     Directories are scanned recursively.
 
-    Usage example: modelsentry scan model.pt --fail-on high --format json --output report.json
+    Usage example: modelsentry scan model.pt --fail-on high --format sarif --output report.sarif
     """
     _report(_scanner(ctx).scan_paths(paths), output_format, output, fail_on)
+
+
+@app.command("bom")
+def bom(
+    ctx: typer.Context,
+    paths: _ExistingPaths,
+    source: Annotated[
+        str | None, typer.Option(help="Address the files were obtained from, for example a URL.")
+    ] = None,
+    output: _Output = None,
+) -> None:
+    """Write an AI bill of materials (CycloneDX 1.6) of model files.
+
+    Lists every model file with its hash, format, findings and the licence declared in the
+    README.md next to it. Files that are not models are left out. Findings do not change the
+    exit code: use `modelsentry scan` as the gate.
+
+    Usage example: modelsentry bom models/ --source https://example.com/m --output bom.json
+    """
+    # A file can be named twice, directly and through its directory.
+    results = {result.path: result for result in _scanner(ctx).scan_paths(paths)}
+    models = [result for result in results.values() if is_analysed(result)]
+    logger.info("%d model file(s), %d other file(s)", len(models), len(results) - len(models))
+    try:
+        provenance = {result.path: describe(Path(result.path)) for result in models}
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    _write(models_bom(models, provenance, source), output)
 
 
 @app.command("evaluate")
@@ -629,8 +668,9 @@ def _report(
     results: list[ScanResult], output_format: OutputFormat, output: Path | None, fail_on: Severity
 ) -> None:
     """Write a findings report and exit with code 1 if a finding reaches ``fail_on``."""
-    if output_format is OutputFormat.JSON:
-        _write(scan_json(results), output)
+    to_text = _RENDERERS.get(output_format)
+    if to_text:
+        _write(to_text(results), output)
     elif output is None:
         Console().print(findings_table(results))
     else:

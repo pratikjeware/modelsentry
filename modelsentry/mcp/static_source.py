@@ -89,12 +89,12 @@ def _matches(report: dict[str, object], directory: Path) -> Iterator[Finding]:
         extra = _object(result.get("extra"))
         rule = RULES_BY_ID[str(_object(extra.get("metadata")).get("finding"))]
         name = _relative(result.get("path"), directory)
-        line = _object(result.get("start")).get("line")
+        start = _object(result.get("start")).get("line")
+        line = start if isinstance(start, int) else None
         message = f"{name} line {line}: {extra.get('message')}"
         evidence = {"file": name, "line": str(line)}
-        yield Finding(
-            rule.rule_id, rule.severity, message, Location(str(directory), name), evidence
-        )
+        location = Location(str(directory / name), line=line)
+        yield Finding(rule.rule_id, rule.severity, message, location, evidence)
 
 
 def _not_searched(report: dict[str, object], directory: Path) -> Iterator[Finding]:
@@ -114,7 +114,7 @@ def _not_searched(report: dict[str, object], directory: Path) -> Iterator[Findin
             reasons[name] = f"not fully searched ({shorten(str(kind))})", Severity.HIGH
     for name, (reason, severity) in reasons.items():
         message = f"{name} was {reason}"
-        yield Finding(SCAN_LIMIT.rule_id, severity, message, Location(str(directory), name))
+        yield Finding(SCAN_LIMIT.rule_id, severity, message, Location(str(directory / name)))
 
 
 def _relative(path: object, directory: Path) -> str:

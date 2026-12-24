@@ -70,20 +70,24 @@ class Location:
         member: Chain of inner streams, e.g. ``"archive/data.pkl"`` inside a zip or
             ``"gzip > pickle#2"``; ``None`` for the top-level stream.
         offset: Byte offset of the relevant opcode inside the innermost stream.
+        line: Line of a text file, counted from 1.
     """
 
     path: str
     member: str | None = None
     offset: int | None = None
+    line: int | None = None
 
     def __str__(self) -> str:
-        """Render as ``path[:member][@offset]``.
+        """Render as ``path[:line][:member][@offset]``.
 
         Example:
             >>> str(Location("m.pt", "archive/data.pkl", 12))
             'm.pt:archive/data.pkl@12'
         """
         text = self.path
+        if self.line is not None:
+            text += f":{self.line}"
         if self.member:
             text += f":{self.member}"
         if self.offset is not None:
