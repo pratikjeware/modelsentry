@@ -19,7 +19,9 @@ from modelsentry.corpus.build import build_corpus
 from modelsentry.corpus.catalogue import all_samples
 from modelsentry.corpus.payloads import CANARY_FILE
 
-PACKAGE = Path(__file__).resolve().parents[1] / "modelsentry"
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "modelsentry"
+SWEEP = ROOT / "sweep"
 
 FORBIDDEN_ATTRIBUTE_CALLS = {
     ("pickle", "load"),
@@ -130,7 +132,9 @@ def test_checker_allows_safe_calls(snippet: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", sorted(PACKAGE.rglob("*.py")), ids=lambda p: str(p.relative_to(PACKAGE))
+    "path",
+    sorted([*PACKAGE.rglob("*.py"), *SWEEP.glob("*.py")]),
+    ids=lambda p: str(p.relative_to(ROOT)),
 )
 def test_package_never_loads_or_renders_input(path: Path) -> None:
     assert find_forbidden_calls(path.read_text(encoding="utf-8")) == []

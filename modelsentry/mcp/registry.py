@@ -66,8 +66,8 @@ class HttpRegistry:
             msg = f"not a valid {ecosystem} package name"
             raise RegistryError(msg)
         if ecosystem is Ecosystem.NPM:
-            return self._request("GET", f"{NPM_URL}/{quote(name, safe='@')}")
-        return self._request("GET", f"{PYPI_URL}/{quote(name)}/json")
+            return request_json(self._client, "GET", f"{NPM_URL}/{quote(name, safe='@')}")
+        return request_json(self._client, "GET", f"{PYPI_URL}/{quote(name)}/json")
 
     def vulnerabilities(
         self, ecosystem: Ecosystem, name: str, version: str | None
@@ -82,7 +82,7 @@ class HttpRegistry:
             query["version"] = version
         records: list[dict[str, object]] = []
         for _ in range(_MAX_PAGES):
-            answer = self._request("POST", OSV_URL, query) or {}
+            answer = request_json(self._client, "POST", OSV_URL, query) or {}
             page = answer.get("vulns", [])
             if not isinstance(page, list) or not all(isinstance(item, dict) for item in page):
                 msg = f"unexpected answer from {OSV_URL}"
@@ -95,31 +95,46 @@ class HttpRegistry:
         msg = f"{OSV_URL} returned more than {_MAX_PAGES} pages"
         raise RegistryError(msg)
 
-    def _request(
-        self, method: str, url: str, body: dict[str, object] | None = None
-    ) -> dict[str, object] | None:
-        data = bytearray()
-        try:
-            with self._client.stream(method, url, json=body, follow_redirects=False) as response:
-                if response.status_code == _NOT_FOUND:
-                    return None
-                if response.status_code != _OK:
-                    msg = f"{url} answered with status {response.status_code}"
+
+def request_json(
+    client: httpx2.Client, method: str, url: str, body: dict[str, object] | None = None
+) -> dict[str, object] | None:
+    """Ask for a JSON object of bounded size, without following redirects.
+
+    Args:
+        client: HTTP client; its timeout applies.
+        method: HTTP method.
+        url: Address, with its query.
+        body: Object to send as JSON.
+
+    Returns:
+        The object, or ``None`` if the server says that there is nothing (status 404).
+
+    Raises:
+        RegistryError: There was no usable answer.
+    """
+    data = bytearray()
+    try:
+        with client.stream(method, url, json=body, follow_redirects=False) as response:
+            if response.status_code == _NOT_FOUND:
+                return None
+            if response.status_code != _OK:
+                msg = f"{url} answered with status {response.status_code}"
+                raise RegistryError(msg)
+            for chunk in response.iter_bytes():
+                data += chunk
+                if len(data) > MAX_RESPONSE_BYTES:
+                    msg = f"{url} answered with more than {MAX_RESPONSE_BYTES} bytes"
                     raise RegistryError(msg)
-                for chunk in response.iter_bytes():
-                    data += chunk
-                    if len(data) > MAX_RESPONSE_BYTES:
-                        msg = f"{url} answered with more than {MAX_RESPONSE_BYTES} bytes"
-                        raise RegistryError(msg)
-        except httpx2.HTTPError as exc:
-            msg = f"cannot reach {url}: {exc}"
-            raise RegistryError(msg) from exc
-        try:
-            answer = json.loads(data)
-        except (ValueError, RecursionError) as exc:
-            msg = f"{url} did not answer with JSON"
-            raise RegistryError(msg) from exc
-        if not isinstance(answer, dict):
-            msg = f"{url} did not answer with a JSON object"
-            raise RegistryError(msg)
-        return answer
+    except httpx2.HTTPError as exc:
+        msg = f"cannot reach {url}: {exc}"
+        raise RegistryError(msg) from exc
+    try:
+        answer = json.loads(data)
+    except (ValueError, RecursionError) as exc:
+        msg = f"{url} did not answer with JSON"
+        raise RegistryError(msg) from exc
+    if not isinstance(answer, dict):
+        msg = f"{url} did not answer with a JSON object"
+        raise RegistryError(msg)
+    return answer

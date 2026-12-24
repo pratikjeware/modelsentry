@@ -36,7 +36,7 @@ repos:
         pass_filenames: false
       - id: bandit
         name: bandit (medium+)
-        entry: uv run bandit -c pyproject.toml -r modelsentry -ll -q
+        entry: uv run bandit -c pyproject.toml -r modelsentry sweep -ll -q
         language: system
         types: [python]
         pass_filenames: false
@@ -44,11 +44,11 @@ repos:
         name: deptry
         entry: uv run deptry .
         language: system
-        files: ^(pyproject\.toml|uv\.lock|modelsentry/.*\.py)$
+        files: ^(pyproject\.toml|uv\.lock|(modelsentry|sweep)/.*)$
         pass_filenames: false
       - id: semgrep-project-rules
         name: semgrep project rules
-        entry: uvx semgrep==1.188.0 scan --metrics=off --error --quiet --config rules/semgrep/forbidden-loaders.yaml modelsentry
+        entry: uvx semgrep==1.188.0 scan --metrics=off --error --quiet --config rules/semgrep/forbidden-loaders.yaml modelsentry sweep
         language: system
         types: [python]
         pass_filenames: false
@@ -66,7 +66,7 @@ repos:
         pass_filenames: false
       - id: pytest
         name: pytest with coverage
-        entry: uv run pytest -q --cov=modelsentry --cov-fail-under=85
+        entry: uv run pytest -q --cov --cov-fail-under=85
         language: system
         pass_filenames: false
         stages: [pre-push]

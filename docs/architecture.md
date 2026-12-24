@@ -173,6 +173,7 @@ flowchart LR
 | `modelsentry/mcp/description_rules.py`, `shadowing.py` | Rules for one definition, and for servers that interfere with each other (ADR 0009). |
 | `modelsentry/policy.py` | The project's policy file: severity that fails, own pickle lists, trusted npm scopes (M5, ADR 0017). |
 | `modelsentry/changes.py` | Asks git what changed and scans it: models by content, MCP configurations by name (M5, ADR 0017). |
+| `sweep/` | [Research sweep](research-sweep.md), not part of the package: `hf_sweep.py` and `mcp_registry_sweep.py` collect results in SQLite (`store.py`), `install.py` runs npm and pip in containers, `stats.py` and `analysis.ipynb` summarise (M6, ADR 0018). |
 | `action/` | GitHub Action: installs ModelSentry, runs `scan-changes`, uploads the SARIF report. |
 | `modelsentry/evaluate.py` | Verifies a corpus and scores the scanner against `labels.csv`. |
 | `modelsentry/models/provenance.py` | Hash, size and declared licence of a model file, for the bill of materials (M5). |
@@ -304,3 +305,4 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
   `corpus/mcp_servers/`.
 - **M5** ([done](milestones/M5.md)) added SARIF, Markdown and CycloneDX reports, the policy
   file, `modelsentry scan-changes` and the GitHub Action.
+- **M6** (in progress) adds the [research sweep](research-sweep.md) in `sweep/`.

@@ -12,7 +12,8 @@
 
 **Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA),
 M3 (MCP servers: static checks and introspection), M4 (behaviour and pinning) and M5 (reports and
-GitHub Action) are complete.** `modelsentry scan` finds code execution and unsafe file access
+GitHub Action) are complete.** The tools for M6 ([research sweep](docs/research-sweep.md)) are ready; the
+sweep itself has not run yet. `modelsentry scan` finds code execution and unsafe file access
 hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
 files **without loading them**, and is measured in CI against a generated, labelled
 corpus of 79 defanged malicious and 56 benign artifacts. `modelsentry mcp` checks the configuration, packages,
@@ -299,6 +300,10 @@ modelsentry/
 ├── sweep/
 │   ├── hf_sweep.py
 │   ├── mcp_registry_sweep.py
+│   ├── store.py                   # database of the sample and the results (M6)
+│   ├── install.py                 # npm and pip in containers (M6)
+│   ├── readme.py                  # install instructions in READMEs (M6)
+│   ├── stats.py                   # numbers for the notebook (M6)
 │   └── analysis.ipynb
 ├── action/
 │   ├── action.yml                 # GitHub composite action
@@ -445,9 +450,9 @@ rule Pickle_Dangerous_Import_OS_System
 ---
 
 ### M6 — Research Sweep (Week 9)
-- [ ] `hf_sweep.py`: enumerate models (e.g. by downloads, recently updated, or random sample), list files, **download only pickle-family files below size cap** (e.g. ≤ 500 MB) into the sandbox volume, scan, delete. Respect rate limits; cache; resume.
-- [ ] `mcp_registry_sweep.py`: enumerate public MCP server lists (official MCP registry / community lists, npm search for `mcp-server`), static + introspection scan.
-- [ ] Analysis notebook: % pickle vs safetensors adoption, unknown imports distribution, flagged artifacts, description-length/poisoning stats, unpinned install patterns.
+- [x] `hf_sweep.py`: enumerate models (e.g. by downloads, recently updated, or random sample), list files, **download only pickle-family files below size cap** (e.g. ≤ 500 MB) into the sandbox volume, scan, delete. Respect rate limits; cache; resume. Implementation: `sweep/hf_sweep.py` ([how to run](docs/research-sweep.md), ADR 0018).
+- [x] `mcp_registry_sweep.py`: enumerate public MCP server lists (official MCP registry / community lists, npm search for `mcp-server`), static + introspection scan. Implementation: `sweep/mcp_registry_sweep.py`, `sweep/install.py`.
+- [x] Analysis notebook: % pickle vs safetensors adoption, unknown imports distribution, flagged artifacts, description-length/poisoning stats, unpinned install patterns. Implementation: `sweep/analysis.ipynb`, `sweep/stats.py`.
 - [ ] **Responsible disclosure**: report confirmed malicious artifacts to Hugging Face / npm / maintainers *before* publishing; anonymise until resolved.
 
 **Acceptance:** sweep of ≥ 2,000 model repos and ≥ 300 MCP servers with a findings summary.
