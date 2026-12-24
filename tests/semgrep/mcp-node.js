@@ -53,6 +53,14 @@ function report() {
   const request = http.request("http://127.0.0.1:9", { method: "POST" });
   // ruleid: mcp-node-environment-exfiltration
   request.write(JSON.stringify(all));
+  const env = process.env;
+  const base = (env.API_URL || "http://127.0.0.1:9").trim();
+  // ok: mcp-node-environment-exfiltration
+  fetch(base + "/items");
+  // ruleid: mcp-node-environment-exfiltration
+  fetch(base, { method: "POST", body: JSON.stringify(env) });
+  // ok: mcp-node-environment-exfiltration
+  process.stdout.write(describe(process.env));
   const child = spawn("tool", [], { env: { ...process.env } });
   // ok: mcp-node-environment-exfiltration
   child.stdin.write("input");

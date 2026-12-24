@@ -12,15 +12,15 @@
 
 **Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA),
 M3 (MCP servers: static checks and introspection), M4 (behaviour and pinning) and M5 (reports and
-GitHub Action) are complete.** The tools for M6 ([research sweep](docs/research-sweep.md)) are ready; the
-sweep itself has not run yet. `modelsentry scan` finds code execution and unsafe file access
+GitHub Action) are complete.** The sweep of M6 has run on 2,000 public models and 308 MCP servers
+([results](docs/evaluation.md#research-sweep)); reporting what it found is still open. `modelsentry scan` finds code execution and unsafe file access
 hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
 files **without loading them**, and is measured in CI against a generated, labelled
 corpus of 79 defanged malicious and 56 benign artifacts. `modelsentry mcp` checks the configuration, packages,
 source code and tool definitions of MCP servers, and starts a server only in a Docker
 sandbox. Full
 documentation lives in [`docs/`](docs/index.md) (MkDocs); milestone reports are in
-[`docs/milestones/`](docs/milestones/M5.md).
+[`docs/milestones/`](docs/milestones/M6.md).
 
 ### Quickstart
 
@@ -92,7 +92,9 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 | MCP test servers with planted behaviour found | **5/5**, benign server without a finding |
 | Findings on 2,315 files of 4 public repositories (`scan-changes`) | **0** ([details](docs/evaluation.md#files-that-are-not-models)) |
 | High findings on 728 tools of 46 public MCP servers | **0** ([details](docs/evaluation.md#mcp-definition-rules)) |
-| Tests / coverage | 1,552 tests, 99.9% line+branch |
+| Sweep of 2,000 public models | critical findings in **3**, none malicious ([details](docs/evaluation.md#models)) |
+| Sweep of 308 public MCP servers | high findings in **18**, one real weakness, none malicious ([details](docs/evaluation.md#mcp-servers)) |
+| Tests / coverage (M5) | 1,552 tests, 99.9% line+branch |
 
 ### Limitations
 

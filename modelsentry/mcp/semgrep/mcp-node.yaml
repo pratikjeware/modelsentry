@@ -87,6 +87,11 @@ rules:
           - pattern-not-inside: process.env.$KEY
           - pattern-not-inside: process.env[$KEY]
           - pattern-not-inside: "const {...} = process.env"
+    pattern-sanitizers:
+      # A single variable, also when it is read through another name: env.API_URL.
+      - patterns:
+          - pattern: $ENV.$KEY
+          - metavariable-regex: {metavariable: $KEY, regex: "^[A-Z][A-Z0-9_]*$"}
     pattern-sinks:
       - pattern: fetch(...)
       - pattern: axios(...)
@@ -95,13 +100,16 @@ rules:
       - pattern: got.$METHOD(...)
       - pattern: https.request(...)
       - pattern: http.request(...)
-      # Programs are usually started with a copy of the environment; their input is no network.
+      # Programs are usually started with a copy of the environment; their input is no network,
+      # and neither is the output of this one.
       - patterns:
           - pattern-either:
               - pattern: $REQUEST.write(...)
               - pattern: $REQUEST.end(...)
           - pattern-not: $CHILD.stdin.$METHOD(...)
           - pattern-not: $CHILD.stdin?.$METHOD(...)
+          - pattern-not: process.stdout.$METHOD(...)
+          - pattern-not: process.stderr.$METHOD(...)
   - id: mcp-node-dynamic-code
     languages: [javascript, typescript]
     severity: WARNING
