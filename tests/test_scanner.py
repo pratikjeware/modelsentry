@@ -44,6 +44,13 @@ def _zip(entries: list[tuple[str, bytes]], compression: int = zipfile.ZIP_STORED
     return buffer.getvalue()
 
 
+def _with_wrong_checksum(data: bytes) -> bytes:
+    changed = bytearray(data)
+    for signature, offset in ((b"PK\x03\x04", 14), (b"PK\x01\x02", 16)):
+        changed[changed.index(signature) + offset] ^= 0xFF
+    return bytes(changed)
+
+
 def _tar(entries: list[tuple[str, bytes | None]]) -> bytes:
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w", format=tarfile.USTAR_FORMAT) as archive:
@@ -97,7 +104,7 @@ def test_malformed_zip(tmp_path: Path) -> None:
 def test_corrupt_deflated_member(tmp_path: Path) -> None:
     data = bytearray(_zip([("archive/data.pkl", OS_SYSTEM_P2 * 50)], zipfile.ZIP_DEFLATED))
     start = data.index(b"data.pkl") + len(b"data.pkl")
-    data[start + 5 : start + 25] = b"\xff" * 20
+    data[start] = 0xFF  # A deflate block of the reserved type.
     result = scan(tmp_path, bytes(data), "model.pt")
     assert "MS-FMT-003" in rule_ids(list(result.findings))
 
@@ -110,6 +117,36 @@ def test_unsupported_zip_compression_method(tmp_path: Path) -> None:
     result = scan(tmp_path, bytes(data), "model.pt")
     assert rule_ids(list(result.findings)) == ["MS-FMT-003"]
     assert "malformed zip member" in result.findings[0].message
+    assert result.max_severity is Severity.HIGH
+
+
+@pytest.mark.parametrize("size", [1, 10_000])
+def test_wrong_zip_checksum_does_not_hide_the_pickle(tmp_path: Path, size: int) -> None:
+    data = _with_wrong_checksum(_zip([("archive/data.pkl", OS_SYSTEM_P2 * size)]))
+    result = scan(tmp_path, data, "model.pt", max_streams=size)
+    assert globals_of(list(result.findings)) == {"os.system"}
+    assert result.max_severity is Severity.CRITICAL
+    assert "wrong checksum" in result.findings[-1].message
+
+
+def test_wrong_zip_checksum_alone_is_medium(tmp_path: Path) -> None:
+    data = _with_wrong_checksum(_zip([("archive/data.pkl", pickle.dumps({}))]))
+    (finding,) = scan(tmp_path, data, "model.pt").findings
+    assert (finding.rule_id, finding.severity) == ("MS-FMT-003", Severity.MEDIUM)
+    assert finding.location.member == "archive/data.pkl"
+
+
+def test_zip_member_marked_as_encrypted_is_high(tmp_path: Path) -> None:
+    data = bytearray(_zip([("archive/data.pkl", OS_SYSTEM_P2)]))
+    data[data.index(b"PK\x01\x02") + 8] |= 1
+    (finding,) = scan(tmp_path, bytes(data), "model.pt").findings
+    assert (finding.rule_id, finding.severity) == ("MS-FMT-003", Severity.HIGH)
+
+
+def test_zip_member_with_two_names_is_high(tmp_path: Path) -> None:
+    data = _zip([("archive/data.pkl", OS_SYSTEM_P2)]).replace(b"archive/", b"brchive/", 1)
+    (finding,) = scan(tmp_path, data, "model.pt").findings
+    assert (finding.rule_id, finding.severity) == ("MS-FMT-003", Severity.HIGH)
 
 
 def test_zip_member_limit(tmp_path: Path) -> None:

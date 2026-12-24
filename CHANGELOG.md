@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **A wrong checksum in a zip file no longer hides a pickle.** PyTorch may load such files, but
+  ModelSentry reported only a medium `MS-FMT-003` and did not analyse the member. Now it does both.
+- Zip members that cannot be opened at all, for example because they are marked as encrypted, are a
+  high finding instead of a medium one.
 - `MCP-SRC-003` no longer reports input for a child process that was started with a copy of the
   environment. The first MCP servers of the M6 sweep showed this false alarm.
 - Text files that start like `const x = ...` are no longer taken for protocol 0 pickles.

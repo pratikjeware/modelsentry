@@ -5,8 +5,8 @@ for opcode offsets. :class:`BoundedReader` provides exactly that over any binary
 source (a file, a zip member, a gzip/bz2/xz stream) while enforcing a byte limit,
 so a decompression bomb or a forged multi-gigabyte length field fails fast with
 :class:`~modelsentry.models.errors.LimitExceededError` instead of exhausting memory.
-:class:`ZlibReader` adds streaming zlib decompression, which the standard library
-only offers for gzip.
+:class:`ChecksumReader` computes a checksum on the way, and :class:`ZlibReader` adds
+streaming zlib decompression, which the standard library only offers for gzip.
 """
 
 import lzma
@@ -42,7 +42,7 @@ class BinarySource(Protocol):
 class BoundedReader:
     r"""Read from ``source`` without ever returning more than ``limit`` bytes in total.
 
-    Errors the source raises for corrupt data (decompression, zip CRC) are re-raised
+    Errors the source raises for corrupt data (for example decompression) are re-raised
     as :class:`~modelsentry.models.errors.StreamReadError`.
 
     Args:
@@ -136,6 +136,33 @@ class BoundedReader:
         except _CORRUPT_STREAM_ERRORS as exc:
             msg = f"corrupt {self._what.removesuffix(' size')}: {exc}"
             raise StreamReadError(msg) from exc
+
+
+class ChecksumReader:
+    """Pass reads through and keep the CRC-32 and the size of what was read.
+
+    Args:
+        source: Underlying binary stream.
+
+    Example:
+        >>> import io, zlib
+        >>> reader = ChecksumReader(io.BytesIO(b"hello"))
+        >>> reader.read(), reader.size, reader.crc == zlib.crc32(b"hello")
+        (b'hello', 5, True)
+    """
+
+    def __init__(self, source: BinarySource) -> None:
+        """Wrap ``source``."""
+        self._source = source
+        self.crc = 0
+        self.size = 0
+
+    def read(self, size: int = -1) -> bytes:
+        """Read up to ``size`` bytes (all remaining bytes when negative)."""
+        data = self._source.read(size)
+        self.crc = zlib.crc32(data, self.crc)
+        self.size += len(data)
+        return data
 
 
 class ZlibReader:

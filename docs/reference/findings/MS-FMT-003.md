@@ -8,7 +8,7 @@ A container (zip, tar, gzip, zlib, bz2, xz, `.npy`, HDF5, GGUF or ONNX) or a Ker
 
 ## Description
 
-Corrupt containers can be accidental, but they are also used to make one parser see different content than another. ModelSentry reports instead of guessing.
+Corrupt containers can be accidental, but they are also used to make one parser see different content than another. PyTorch, for example, may load a zip with a wrong checksum. ModelSentry analyses a zip member despite a wrong checksum and reports the checksum. A zip member that it cannot open at all is a high finding, because a less strict reader may still load it.
 
 ## Example evidence
 
@@ -27,3 +27,4 @@ Truncated or partially written files.
 ## References
 
 - [PyTorch serialization semantics](https://docs.pytorch.org/docs/stable/notes/serialization.html)
+- [CVE-2025-10156: wrong zip checksum hides a pickle from picklescan](https://osv.dev/vulnerability/GHSA-mjqp-26hc-grxg)

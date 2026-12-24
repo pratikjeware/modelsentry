@@ -31,6 +31,10 @@ _CWE_400 = (
 _ATLAS = ("MITRE ATLAS AML.T0011.000 Unsafe AI Artifacts", "https://atlas.mitre.org/")
 _PEP_3154 = ("PEP 3154: Pickle protocol 4 (qualified names)", "https://peps.python.org/pep-3154/")
 _COPYREG = ("copyreg (extension registry)", "https://docs.python.org/3/library/copyreg.html")
+_PICKLESCAN_CRC = (
+    "CVE-2025-10156: wrong zip checksum hides a pickle from picklescan",
+    "https://osv.dev/vulnerability/GHSA-mjqp-26hc-grxg",
+)
 _TORCH_SER = (
     "PyTorch serialization semantics",
     "https://docs.pytorch.org/docs/stable/notes/serialization.html",
@@ -861,11 +865,14 @@ FMT_MALFORMED_CONTAINER = Rule(
     "A container (zip, tar, gzip, zlib, bz2, xz, `.npy`, HDF5, GGUF or ONNX) or a Keras "
     "configuration is corrupt, so its contents could not be fully analysed.",
     "Corrupt containers can be accidental, but they are also used to make one parser see "
-    "different content than another. ModelSentry reports instead of guessing.",
+    "different content than another. PyTorch, for example, may load a zip with a wrong checksum. "
+    "ModelSentry analyses a zip member despite a wrong checksum and reports the checksum. A "
+    "zip member that it cannot open at all is a high finding, because a less strict reader "
+    "may still load it.",
     "medium MS-FMT-003 model.pt malformed zip: File is not a zip file",
     "Re-download the file and verify its hash.",
     "Truncated or partially written files.",
-    (_TORCH_SER,),
+    (_TORCH_SER, _PICKLESCAN_CRC),
 )
 SCAN_LIMIT = Rule(
     "MS-SCAN-001",

@@ -32,6 +32,7 @@ unpickled, rendered or extracted to disk.
 
 import ast
 import bz2
+import copy
 import gzip
 import io
 import lzma
@@ -54,7 +55,7 @@ from modelsentry.models.pickle_scan import StreamContext, scan_pickles
 from modelsentry.models.policy import PicklePolicy, default_policy
 from modelsentry.models.safetensors_scan import scan_safetensors
 from modelsentry.models.sniff import HDF5_MAGIC, SNIFF_BYTES, Kind, sniff
-from modelsentry.models.streams import BinarySource, BoundedReader, ZlibReader
+from modelsentry.models.streams import BinarySource, BoundedReader, ChecksumReader, ZlibReader
 from modelsentry.rules import (
     FMT_MALFORMED_CONTAINER,
     FMT_NOT_ANALYSED,
@@ -328,23 +329,30 @@ class _FileScan:
             label = "keras"
         elif name.endswith(_NPY_SUFFIX):
             label = "npz"
+        is_hdf5 = name.endswith(_HDF5_SUFFIXES)
         try:
-            with archive.open(info) as member:
-                if name.endswith(_HDF5_SUFFIXES):
+            with archive.open(info if is_hdf5 else _without_checksum(info)) as member:
+                if is_hdf5:
                     return label, self._hdf5_member(member, info, ctx)
-                reader = self._recording(member, "zip member size")
+                content = ChecksumReader(member)
+                reader = self._recording(content, "zip member size")
                 if is_config:
                     label, findings = _scan_config_member(reader, ctx)
                 elif label == "npz":
                     findings = _scan_npy(reader, ctx)
                 else:
                     findings = scan_pickles(reader, ctx) or []
-                return label, [*findings, *self._match(reader.recorded(), ctx)]
+                findings = [*findings, *self._match(reader.recorded(), ctx)]
+                if content.size == info.file_size and content.crc != info.CRC:
+                    message = "wrong checksum of zip member, which was analysed anyway"
+                    findings.append(ctx.finding(FMT_MALFORMED_CONTAINER, message))
+                return label, findings
         except LimitExceededError as exc:
             return label, [ctx.finding(SCAN_LIMIT, str(exc))]
         except (*_ZIP_OPEN_ERRORS, StreamReadError) as exc:
+            # High, as nothing was analysed, but a less strict reader may still load it.
             message = f"malformed zip member: {exc}"
-            return label, [ctx.finding(FMT_MALFORMED_CONTAINER, message)]
+            return label, [ctx.finding(FMT_MALFORMED_CONTAINER, message, severity=Severity.HIGH)]
 
     def _hdf5_member(
         self, member: IO[bytes], info: zipfile.ZipInfo, ctx: StreamContext
@@ -384,6 +392,17 @@ class _FileScan:
             return []
         findings = scan_pickles(reader, ctx) or []
         return [*findings, *self._match(reader.recorded(), ctx)]
+
+
+def _without_checksum(info: zipfile.ZipInfo) -> zipfile.ZipInfo:
+    """A copy that ``ZipFile.open`` reads without checking the CRC.
+
+    PyTorch may load such files (CVE-2025-10156), so an error here would hide a payload. Not for
+    HDF5 members: zipfile cannot seek without a CRC, and Keras reads them with zipfile too.
+    """
+    unchecked = copy.copy(info)
+    del unchecked.CRC
+    return unchecked
 
 
 def _scan_config_member(reader: BoundedReader, ctx: StreamContext) -> tuple[str, _Findings]:
