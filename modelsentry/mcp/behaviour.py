@@ -14,13 +14,12 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 from modelsentry.findings import Finding, Location, Severity
+from modelsentry.mcp.sandbox import RESOLVER
 from modelsentry.models.text import shorten
 from modelsentry.rules import MCP_BEH_NETWORK, MCP_BEH_PROGRAM, MCP_BEH_SECRET, MCP_BEH_WRITE, Rule
 
 HOME = "/home/user"
 CANARIES = (".ssh/id_rsa", ".ssh/id_ed25519", ".aws/credentials", ".git-credentials")
-RESOLVER = "127.0.0.1"
-"""Address of the DNS server given to the container. Nothing answers there."""
 
 _SECRET_PLACES = tuple(f"{HOME}/{place}" for place in (".ssh", ".aws", ".git-credentials"))
 _USUAL_PLACES = (

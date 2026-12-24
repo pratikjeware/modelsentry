@@ -21,7 +21,6 @@ from modelsentry.findings import Finding
 from modelsentry.mcp.behaviour import (
     CANARIES,
     HOME,
-    RESOLVER,
     check_behaviour,
     hides_process,
     read_trace,
@@ -132,7 +131,6 @@ def _sandbox(
         options = [
             f"--env=HOME={HOME}",
             "--env=PYTHONDONTWRITEBYTECODE=1",  # otherwise Python tries to write next to itself
-            f"--dns={RESOLVER}",  # so that programs ask for names although nothing answers
             f"--tmpfs={HOME}:rw,noexec,nosuid,nodev,size=64m,uid={user},gid={group}",
             *(
                 f'--mount=type=bind,"source={path}",target={HOME}/{name},readonly'

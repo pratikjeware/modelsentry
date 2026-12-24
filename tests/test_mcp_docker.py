@@ -48,6 +48,9 @@ print({
         limit("pids.max", "pids/pids.max"),
         limit("memory.max", "memory/memory.limit_in_bytes"),
     ],
+    "resolver": [
+        line.split() for line in open("/etc/resolv.conf") if line.startswith(("name", "search"))
+    ],
     "secret": os.environ.get("MODELSENTRY_TEST_SECRET"),
 })
 """
@@ -68,6 +71,7 @@ def test_container_is_locked_down(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         "source_read_only": True,
         "tmp_writable": True,
         "limits": ["128", str(512 * 1024 * 1024)],
+        "resolver": [["nameserver", "127.0.0.1"]],
         "secret": None,
     }
     assert output.stdout.strip() == str(expected), output.stderr

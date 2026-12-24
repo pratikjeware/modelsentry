@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The sandbox of `modelsentry mcp introspect` no longer shows the server the DNS servers and
+  search domains of this machine.
 - Report tables no longer interpret text from scanned files as formatting. A file or member
   name such as `[/x]` stopped the report with an error.
 - Corpus builds are byte-identical regardless of `PYTHONHASHSEED`: the benign "sets"

@@ -17,8 +17,13 @@ from modelsentry.models.text import shorten
 
 _DOCKER_TIMEOUT_SECONDS = 60.0
 SANDBOX_USER = "10001:10001"
+RESOLVER = "127.0.0.1"
+"""DNS server of the container: itself. Nothing answers, but programs send their question."""
 HARDENING = (
     "--network=none",
+    # Without these two, Docker copies the DNS servers and domains of this machine.
+    f"--dns={RESOLVER}",
+    "--dns-search=.",
     "--read-only",
     "--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m",
     "--cap-drop=ALL",

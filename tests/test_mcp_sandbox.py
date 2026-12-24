@@ -38,10 +38,10 @@ def test_command_line(tmp_path: Path) -> None:
 
 
 def test_options_come_in_addition_to_the_hardening(tmp_path: Path) -> None:
-    with sandboxed(tmp_path, ["x"], "img", recorder([]), ["--dns=127.0.0.1"]) as argv:
+    with sandboxed(tmp_path, ["x"], "img", recorder([]), ["--env=A=b"]) as argv:
         options = argv[: argv.index("--")]
     assert set(HARDENING) <= set(options)
-    assert "--dns=127.0.0.1" in options
+    assert "--env=A=b" in options
     assert "--env=HOME=/tmp" not in options
 
 
