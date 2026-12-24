@@ -185,7 +185,14 @@ about blocked paths was removed), and parameters were only available for the Git
 The data set is not part of the repository. The threshold of `MCP-DESC-006` is the mean
 (596) plus three standard deviations (976) of these descriptions' lengths.
 
-Recall is not measured yet. It follows with the test servers in `corpus/mcp_servers/`.
+Recall is only measured on the servers in `corpus/mcp_servers/`, whose planted text was
+written for this project. All of it is found. That shows that the parts work together, not
+how many attacks from outside would be found. To reproduce, with Docker and the default image:
+
+```bash
+export MODELSENTRY_SEMGREP_COMMAND='["uvx","semgrep==1.188.0"]'
+uv run pytest -m docker
+```
 
 ## MCP package names
 

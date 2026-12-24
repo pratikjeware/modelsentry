@@ -21,7 +21,7 @@ description, because clients may give the model the whole schema.
   and the word "API key" are low.
 - **One finding per rule and item**, at the highest severity, so that one long description
   does not fill the report.
-- **Shadowing compares the servers of one capture.** A reference to another server's tool is
+- **Shadowing compares all servers given to one run.** A reference to another server's tool is
   medium, and high if an order is near it. Tool names that are plain words count only next
   to the word "tool". References to a server's *name* are not reported, although the plan
   mentions them: names such as `github` are ordinary words in descriptions.

@@ -250,7 +250,7 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
   and `rules` commands; see [the milestone report](milestones/M1.md).
 - **M2** (done) added the Keras, GGUF, ONNX and safetensors analyzers and YARA; see
   [the milestone report](milestones/M2.md).
-- **M3** (in progress) has added the configuration parser behind `modelsentry mcp list`
+- **M3** ([done](milestones/M3.md)) added the configuration parser behind `modelsentry mcp list`
   the definition rules behind `modelsentry mcp check`,
   package checks behind `modelsentry mcp audit`,
   source code rules behind `modelsentry mcp source`,
