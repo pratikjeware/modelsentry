@@ -13,7 +13,7 @@
 **Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA),
 M3 (MCP servers: static checks and introspection), M4 (behaviour and pinning) and M5 (reports and
 GitHub Action) are complete.** The sweep of M6 has run on 2,000 public models and 308 MCP servers
-([results](docs/evaluation.md#research-sweep)); reporting what it found is still open. `modelsentry scan` finds code execution and unsafe file access
+([results](docs/evaluation.md#research-sweep)); one weakness was reported privately and is not resolved yet. `modelsentry scan` finds code execution and unsafe file access
 hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
 files **without loading them**, and is measured in CI against a generated, labelled
 corpus of 79 defanged malicious and 56 benign artifacts. `modelsentry mcp` checks the configuration, packages,
