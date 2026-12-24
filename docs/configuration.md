@@ -24,6 +24,8 @@ they will only be read from the environment.
 | `MODELSENTRY_CROSSCHECK_TIMEOUT` | float > 0 | `120` | | Seconds each external tool may run per file. |
 | `MODELSENTRY_SEMGREP_COMMAND` | JSON list | `["semgrep"]` | | Command that starts Semgrep for `mcp source`. |
 | `MODELSENTRY_SEMGREP_TIMEOUT` | float > 0 | `600` | | Seconds Semgrep may run per directory. |
+| `MODELSENTRY_SANDBOX_IMAGE` | string | `python:3.12-slim`, pinned by digest | `--image` | Docker image of `mcp introspect`. |
+| `MODELSENTRY_INTROSPECT_TIMEOUT` | float > 0 | `60` | | Seconds a server has to answer all questions. |
 
 Reaching any `MAX_*` limit stops the analysis of that stream or archive and reports
 `MS-SCAN-001` at **high** severity, so a file can never pass a scan by being too big
@@ -95,6 +97,7 @@ reports reaching one of its own as a finding.
 | MCP client configuration | 16 MiB (a larger file is an error, exit 2) | `modelsentry.mcp.config_parse.MAX_CONFIG_BYTES` |
 | Captured MCP definitions | 16 MiB (a larger file is an error, exit 2) | `modelsentry.mcp.definitions.MAX_CAPTURE_BYTES` |
 | Answer of a package registry | 64 MiB (a larger one is an error, exit 1) | `modelsentry.mcp.registry.MAX_RESPONSE_BYTES` |
+| Output of a server in `mcp introspect` | 16 MiB (more is an error, exit 2) | `modelsentry.mcp.definitions.MAX_CAPTURE_BYTES` |
 | Source file searched by `mcp source` | 5 MB (a larger file is a finding) | `modelsentry.mcp.static_source.MAX_FILE_BYTES` |
 | Wait for each step of a registry request | 20 s (then an error, exit 1) | `modelsentry.mcp.registry.TIMEOUT_SECONDS` |
 | YARA matching time per stream | 30 s | `modelsentry/yara/engine.py` |

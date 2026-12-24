@@ -11,6 +11,7 @@ result. Exit codes:
   configuration error (for example an invalid policy file).
 """
 
+import json
 import logging
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -38,8 +39,10 @@ from modelsentry.findings import ScanResult, Severity
 from modelsentry.log import configure_logging
 from modelsentry.mcp.config_parse import McpConfig, load_config
 from modelsentry.mcp.definitions import load_capture
+from modelsentry.mcp.introspect import introspect
 from modelsentry.mcp.package_rules import Lookups, audit_config
 from modelsentry.mcp.registry import TIMEOUT_SECONDS, HttpRegistry
+from modelsentry.mcp.sandbox import sandboxed
 from modelsentry.mcp.shadowing import analyse_servers
 from modelsentry.mcp.static_source import scan_source
 from modelsentry.models.external import crosscheck, default_tools
@@ -394,6 +397,39 @@ def mcp_check(
             _fail(exc, _CONFIG_ERROR)
         results.append(ScanResult(str(path), "mcp-definitions", tuple(findings)))
     _report(results, output_format, output, fail_on)
+
+
+@mcp_app.command("introspect")
+def mcp_introspect(
+    ctx: typer.Context,
+    source: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="Source code of the server.")
+    ],
+    command: Annotated[
+        list[str], typer.Argument(help="Command that starts the server, after `--`.")
+    ],
+    name: Annotated[
+        str | None, typer.Option("--name", help="Server name; default: the directory's name.")
+    ] = None,
+    image: Annotated[
+        str | None, typer.Option("--image", help="Docker image with the server's runtime.")
+    ] = None,
+) -> None:
+    """Start an MCP server in a sandbox and print what it offers as JSON.
+
+    The server runs in Docker without network access and sees only its own directory,
+    read-only at /server. Its dependencies must be in that directory or in the image. No
+    tool is called. Check the result with `modelsentry mcp check`.
+
+    Usage example: modelsentry mcp introspect ./my-server -- python server.py > my-server.json
+    """
+    settings = _settings(ctx)
+    try:
+        with sandboxed(source, command, image or settings.sandbox_image) as argv:
+            server = introspect(argv, name or source.resolve().name, settings.introspect_timeout)
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    typer.echo(json.dumps({"servers": [server]}, indent=2))
 
 
 @mcp_app.command("source")

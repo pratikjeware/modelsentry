@@ -211,3 +211,11 @@ repositories of six public server projects:
 No finding was high. The rules were adjusted on the same repositories, so expect more on
 others. Their dependencies were not installed and not searched. The rule tests in
 `tests/semgrep/` cover each rule with matching and harmless code.
+
+## MCP introspection
+
+On 2026-12-23 `modelsentry mcp introspect` read the definitions of four npm servers (current
+versions) in the `node:22-slim` sandbox: `@modelcontextprotocol/server-everything` (13 tools),
+`@modelcontextprotocol/server-filesystem` (14), `@playwright/mcp` (25) and
+`@notionhq/notion-mcp-server` (24), in about one second each. `mcp check` reported one low
+finding.

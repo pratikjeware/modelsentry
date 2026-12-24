@@ -28,6 +28,7 @@ Run the full set locally before pushing; CI (`.github/workflows/ci.yml`) runs th
 | Tests + coverage (>= 85%, branch) | `uv run pytest --cov=modelsentry --cov-branch --cov-fail-under=85` |
 | Bandit (medium+) | `uv run bandit -c pyproject.toml -r modelsentry -ll` |
 | Semgrep project rules | `uvx semgrep==1.188.0 --test rules/semgrep` and `uvx semgrep==1.188.0 scan --error --config rules/semgrep/forbidden-loaders.yaml modelsentry` |
+| Sandbox tests (need Docker) | `docker pull` the image named in `modelsentry/config.py`, then `uv run pytest -m docker` |
 | Semgrep rules for MCP servers | `uvx semgrep==1.188.0 --test --config modelsentry/mcp/semgrep tests/semgrep` |
 | Semgrep `p/python` (high) | `uvx semgrep==1.188.0 scan --error --severity ERROR --config p/python modelsentry` |
 | Dependency audit | `uv export --all-groups --no-emit-project --format requirements-txt > /tmp/req.txt && uv run pip-audit --strict --disable-pip -r /tmp/req.txt` |
@@ -153,6 +154,7 @@ modelsentry/            package
   yara/                 YARA engine and built-in rules (M2)
   report/               table, JSON and Markdown reports (M1)
 rules/semgrep/          project Semgrep rules + rule tests
+corpus/mcp_servers/     small MCP servers to test against, run only in the sandbox
 tests/semgrep/          examples for the rules in modelsentry/mcp/semgrep/
 tests/                  pytest suite (+ recording unpickler harness)
 docs/                   MkDocs site (this documentation)

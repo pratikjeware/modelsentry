@@ -17,9 +17,11 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "anyio>=4.16.0",
     "h5py>=3.16.0",
     "httpx2>=2.18.2",
     "jinja2>=3.1.6",
+    "mcp>=2.4.1",
     "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.3",
@@ -108,7 +110,8 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 # tests/semgrep holds text for Semgrep to match, not importable modules.
-addopts = "-ra --strict-markers --strict-config --doctest-modules --ignore=tests/semgrep"
+addopts = "-ra --strict-markers --strict-config --doctest-modules --ignore=tests/semgrep -m 'not docker'"
+markers = ["docker: starts containers; run in CI with -m docker"]
 testpaths = ["tests", "modelsentry"]
 xfail_strict = true
 
@@ -127,4 +130,5 @@ exclude_dirs = ["tests", ".venv"]
 [tool.deptry]
 known_first_party = ["modelsentry"]
 # Semgrep rule fixtures import frameworks (torch, keras, ...) only as text to match.
-extend_exclude = ["rules"]
+# The MCP test servers run in the sandbox, with their own directory as import path.
+extend_exclude = ["rules", "corpus"]

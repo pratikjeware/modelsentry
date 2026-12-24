@@ -18,3 +18,4 @@ new ADR that supersedes the old one.
 | [0010](0010-mcp-package-checks.md) | Offline checks of MCP packages | Accepted |
 | [0011](0011-registry-lookups.md) | Registry and vulnerability lookups | Accepted |
 | [0012](0012-mcp-source-rules.md) | Searching MCP server source code with Semgrep | Accepted |
+| [0013](0013-sandboxed-introspection.md) | Asking MCP servers in a Docker sandbox | Accepted |
