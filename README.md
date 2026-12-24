@@ -91,7 +91,7 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 | MCP test servers with planted behaviour found | **5/5**, benign server without a finding |
 | Findings on 2,315 files of 4 public repositories (`scan-changes`) | **0** ([details](docs/evaluation.md#files-that-are-not-models)) |
 | High findings on 728 tools of 46 public MCP servers | **0** ([details](docs/evaluation.md#mcp-definition-rules)) |
-| Tests / coverage | 1,549 tests, 99.9% line+branch |
+| Tests / coverage | 1,552 tests, 99.9% line+branch |
 
 ### Limitations
 

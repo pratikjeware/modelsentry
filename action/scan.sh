@@ -10,13 +10,14 @@ if [ -z "$base" ]; then
   base="$("$ACTION_PATH/base.sh")"
 fi
 sarif="$WORK/modelsentry.sarif"
-rm -f "$sarif"
+annotations="$WORK/annotations.txt"
+rm -f "$sarif" "$annotations"
 
 options=()
 if [ -n "${INPUT_POLICY:-}" ]; then
   options+=(--policy "$INPUT_POLICY")
 fi
-command=(scan-changes --sarif "$sarif" --summary "$GITHUB_STEP_SUMMARY")
+command=(scan-changes --sarif "$sarif" --summary "$GITHUB_STEP_SUMMARY" --annotations "$annotations")
 if [ -n "${INPUT_FAIL_ON:-}" ]; then
   command+=(--fail-on "$INPUT_FAIL_ON")
 fi
@@ -33,6 +34,8 @@ if [ "$status" -gt 1 ] || [ ! -f "$sarif" ]; then
   echo "::error title=ModelSentry::The check could not run (exit code $status), see the log."
   exit 2
 fi
+# Commands to the runner, with everything quoted from files escaped.
+cat "$annotations"
 {
   echo "sarif-file=$sarif"
   echo "exit-code=$status"

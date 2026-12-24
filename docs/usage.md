@@ -138,6 +138,7 @@ and MCP configurations that cannot be understood. Symbolic links are not followe
 | `BASE` | required | Commit or branch to compare with. |
 | `--sarif PATH` | | Also write a SARIF report. |
 | `--summary PATH` | | Also append a Markdown report to this file. |
+| `--annotations PATH` | | Also write the ten worst findings as [workflow commands](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands) of GitHub Actions. |
 | `--fail-on SEVERITY` | as for `scan` | |
 
 ```console

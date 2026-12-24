@@ -116,8 +116,11 @@ def test_a_malicious_pickle_is_reported(merge: Path) -> None:
     report = json.loads(Path(outputs(merge)["sarif-file"]).read_text("utf-8"))
     assert report["runs"][0]["results"][0]["ruleId"] == "MS-PKL-001"
     assert "MS-PKL-001" in (merge.parent / "work" / "summary.md").read_text("utf-8")
-    first, *_, last = result.stdout.splitlines()
-    assert last == f"::{first.removeprefix('::stop-commands::')}::"
+    lines = result.stdout.splitlines()
+    end = lines.index(f"::{lines[0].removeprefix('::stop-commands::')}::")
+    assert not any(line.startswith("::") for line in lines[1:end])
+    assert all(line.startswith("::error file=model.pkl,") for line in lines[end + 1 :])
+    assert len(lines[end + 1 :]) == 2
 
 
 def test_a_clean_change_passes(merge: Path) -> None:

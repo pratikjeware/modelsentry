@@ -55,6 +55,7 @@ from modelsentry.models.provenance import describe
 from modelsentry.models.scanner import Scanner, is_analysed
 from modelsentry.models.text import shorten
 from modelsentry.policy import ProjectPolicy, load_project_policy
+from modelsentry.report.annotations import github_annotations
 from modelsentry.report.cyclonedx import models_bom
 from modelsentry.report.json_out import scan_json
 from modelsentry.report.markdown import crosscheck_markdown, findings_markdown
@@ -265,6 +266,10 @@ def scan_changes_command(
     summary: Annotated[
         Path | None, typer.Option(help="Also append a Markdown report to this file.")
     ] = None,
+    annotations: Annotated[
+        Path | None,
+        typer.Option(help="Also write the worst findings as GitHub workflow commands here."),
+    ] = None,
     fail_on: _FailOn = None,
 ) -> None:
     """Scan the model files and MCP configurations that changed in a git repository.
@@ -288,6 +293,8 @@ def scan_changes_command(
     if summary:
         with summary.open("a", encoding="utf-8") as handle:
             handle.write(findings_markdown(results))
+    if annotations:
+        _write(github_annotations(results), annotations)
     _report(results, OutputFormat.TABLE, None, threshold)
 
 

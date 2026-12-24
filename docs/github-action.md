@@ -56,8 +56,19 @@ The output `sarif-file` is the path of the report on the runner.
 | `pull_request_target` | An error, because this event does not check out the change |
 
 How files are recognised is described under
-[`scan-changes`](usage.md#modelsentry-scan-changes). Findings in model files have no line, so
-GitHub lists them for the file. The message names the place inside it.
+[`scan-changes`](usage.md#modelsentry-scan-changes).
+
+## Where findings appear
+
+| Place | Content |
+|---|---|
+| Annotations of the pull request | The ten worst findings, at the file they concern |
+| Job summary | All findings as a table (at most 500) |
+| Code scanning ("Security" tab) | All findings |
+
+GitHub's own check "Code scanning results" says "No new alerts in code changed by this pull
+request" for model files, even if it received findings. It only counts alerts on lines of the
+diff, and binary files have none. Make the job of the action the required check, not that one.
 
 ## Keep the check trustworthy
 

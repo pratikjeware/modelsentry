@@ -41,6 +41,9 @@ their own decisions. The author of a pull request may be the attacker.
 - **It compares with the first parent of the merge commit** and stops if the checkout is anything
   else. A guess could leave files out.
 - **Nothing is configured by the checkout**: uv runs outside it, and `.env` is ignored.
+- **Annotations come from workflow commands, not from SARIF.** GitHub shows a code scanning alert
+  in a pull request only if its lines are in the diff, and a binary file has none. The demo
+  repository showed this: the alerts arrived, but the pull request said "No new alerts".
 - **The report is uploaded before the job fails**, so the findings are visible.
 
 ## Consequences

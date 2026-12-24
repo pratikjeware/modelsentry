@@ -238,6 +238,7 @@ sequenceDiagram
     S->>M: compare the working tree with it
     M->>M: models by content, MCP configurations by name
     M-->>S: SARIF, job summary, exit code
+    S-->>GH: annotations
     S->>CS: SARIF
     S-->>GH: job fails if a finding reaches the severity
 ```
