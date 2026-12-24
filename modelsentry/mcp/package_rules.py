@@ -1,10 +1,13 @@
-"""Offline checks of the packages in a client configuration (README section 6.6).
+"""Checks the packages in a client configuration (README section 6.6).
 
 * ``MCP-PKG-001``: nothing fixes which version of the code runs.
 * ``MCP-PKG-002``: the name looks like that of a well-known MCP package.
+
+With a registry, every package is also looked up (:mod:`modelsentry.mcp.package_meta`).
 """
 
 from collections.abc import Iterator
+from datetime import datetime
 from functools import cache
 from importlib import resources
 
@@ -12,9 +15,12 @@ import yaml
 
 from modelsentry.findings import Finding, Location
 from modelsentry.mcp.config_parse import McpConfig
+from modelsentry.mcp.errors import RegistryError
+from modelsentry.mcp.package_meta import Observation, check_package
 from modelsentry.mcp.package_refs import Ecosystem, PackageRef, package_refs
+from modelsentry.mcp.registry import Registry
 from modelsentry.models.text import shorten
-from modelsentry.rules import MCP_LOOKALIKE, MCP_UNPINNED, Rule
+from modelsentry.rules import MCP_LOOKALIKE, MCP_UNPINNED
 
 _MAX_NAME = 214
 """Longest name npm accepts; longer ones cannot be installed."""
@@ -22,11 +28,38 @@ _LONG_NAME = 12
 _SHORT_CORE = 4
 
 
-def audit_config(config: McpConfig) -> list[Finding]:
+class Lookups:
+    """Registry lookups of one run: each package is asked for once, and failures are kept.
+
+    Args:
+        registry: Where to look packages up.
+        now: Current time, for the age of packages.
+    """
+
+    def __init__(self, registry: Registry, now: datetime) -> None:
+        """Start without results."""
+        self._registry = registry
+        self._now = now
+        self._results: dict[PackageRef, list[Observation]] = {}
+        self.failures: list[str] = []
+
+    def check(self, ref: PackageRef) -> list[Observation]:
+        """Look ``ref`` up; a failure is added to :attr:`failures` and gives no result."""
+        if ref not in self._results:
+            try:
+                self._results[ref] = check_package(ref, self._registry, self._now)
+            except RegistryError as exc:
+                self._results[ref] = []
+                self.failures.append(f"{shorten(ref.spec)} was not checked: {exc}")
+        return self._results[ref]
+
+
+def audit_config(config: McpConfig, lookups: Lookups | None = None) -> list[Finding]:
     """Check every package the servers of a configuration run.
 
     Args:
         config: The parsed client configuration.
+        lookups: Also ask the registries; ``None`` stays offline.
 
     Returns:
         Findings in file order.
@@ -35,30 +68,27 @@ def audit_config(config: McpConfig) -> list[Finding]:
     for server in config.servers:
         if server.command is None:
             continue
-        member = shorten(f"{server.section} > {server.name}")
-        location = Location(config.path, member)
+        location = Location(config.path, shorten(f"{server.section} > {server.name}"))
         for ref in package_refs(server.command, server.args):
+            evidence = {"package": shorten(ref.spec), "ecosystem": str(ref.ecosystem)}
+            observations = [*_check(ref), *(lookups.check(ref) if lookups else [])]
             findings += [
-                Finding(
-                    rule.rule_id,
-                    rule.severity,
-                    message,
-                    location,
-                    {"package": shorten(ref.spec), "ecosystem": str(ref.ecosystem)},
-                )
-                for rule, message in _check(ref)
+                Finding(seen.rule.rule_id, seen.severity, seen.message, location, evidence)
+                for seen in observations
             ]
     return findings
 
 
-def _check(ref: PackageRef) -> Iterator[tuple[Rule, str]]:
+def _check(ref: PackageRef) -> Iterator[Observation]:
     spec = shorten(ref.spec)
     if ref.version is None:
         source = f"{ref.ecosystem} package" if ref.name else "code from"
-        yield MCP_UNPINNED, f"runs {source} {spec} without a fixed version"
+        message = f"runs {source} {spec} without a fixed version"
+        yield Observation(MCP_UNPINNED, MCP_UNPINNED.severity, message)
     known = lookalike_of(ref.name, ref.ecosystem) if ref.name else None
     if known:
-        yield MCP_LOOKALIKE, f"{ref.ecosystem} package {spec} looks like {known}"
+        message = f"{ref.ecosystem} package {spec} looks like {known}"
+        yield Observation(MCP_LOOKALIKE, MCP_LOOKALIKE.severity, message)
 
 
 def lookalike_of(name: str, ecosystem: Ecosystem) -> str | None:

@@ -77,6 +77,16 @@ _CWE_494 = (
     "CWE-494: Download of Code Without Integrity Check",
     "https://cwe.mitre.org/data/definitions/494.html",
 )
+_NPM_SCRIPTS = ("npm: scripts", "https://docs.npmjs.com/cli/v11/using-npm/scripts")
+_OSV = ("OSV: open source vulnerabilities", "https://osv.dev/")
+_CWE_427 = (
+    "CWE-427: Uncontrolled Search Path Element",
+    "https://cwe.mitre.org/data/definitions/427.html",
+)
+_CWE_1395 = (
+    "CWE-1395: Dependency on Vulnerable Third-Party Component",
+    "https://cwe.mitre.org/data/definitions/1395.html",
+)
 _CWE_1357 = (
     "CWE-1357: Reliance on Insufficiently Trustworthy Component",
     "https://cwe.mitre.org/data/definitions/1357.html",
@@ -586,6 +596,68 @@ MCP_LOOKALIKE = Rule(
     "Independent packages with similar names, for example of two vendors.",
     (_CWE_1357,),
 )
+MCP_INSTALL_SCRIPT = Rule(
+    "MCP-PKG-003",
+    "Installing the MCP package runs code",
+    Severity.MEDIUM,
+    "The package has an npm `preinstall`, `install` or `postinstall` script, or is on PyPI "
+    "only as source code that is built during installation.",
+    "Such code runs with the user's rights before the server starts and before any tool is "
+    "approved. It is a common way for malicious packages to act. A script that downloads, "
+    "decodes or evaluates code is high.",
+    "medium MCP-PKG-003 .mcp.json:mcpServers > db installing npm package better-sqlite3 "
+    "12.0.0 runs install: prebuild-install || node-gyp rebuild --release",
+    "Read the script. For npm, set `ignore-scripts=true` in `.npmrc` if the server works "
+    "without it.",
+    "Packages with native code compile or download it this way. Only the package itself is "
+    "checked, not its dependencies.",
+    (_NPM_SCRIPTS, _CWE_494),
+)
+MCP_VULNERABLE = Rule(
+    "MCP-PKG-004",
+    "MCP package has a known vulnerability",
+    Severity.HIGH,
+    "The OSV database lists a vulnerability for the package version, or lists the package as "
+    "malware.",
+    "The version that would run is looked up in OSV, which combines GitHub advisories, PyPI "
+    "advisories and reports of malicious packages. The severity is GitHub's rating, or medium "
+    "if there is none. Known malware is critical.",
+    "critical MCP-PKG-004 .mcp.json:mcpServers > proxy npm package mcp-remote 0.0.5 is "
+    "affected by GHSA-6xpm-ggf7-wc3p: mcp-remote exposed to OS command injection",
+    "Update to a fixed version. Remove malware at once and replace every secret the server "
+    "could read.",
+    "The vulnerable part may not be used by the server. Dependencies are not checked.",
+    (_OSV, _CWE_1395),
+)
+MCP_MISSING = Rule(
+    "MCP-PKG-005",
+    "MCP package does not exist",
+    Severity.HIGH,
+    "The registry has no package, or no version, with the configured name.",
+    "Anyone can register a free name, and the configuration then runs their code. Such names "
+    "come from typing errors, from names invented by a language model, and from internal "
+    "packages missing in the public registry (dependency confusion). A name in an npm scope "
+    "and a missing version are medium, because strangers cannot publish there.",
+    "high MCP-PKG-005 .mcp.json:mcpServers > x npm package mcp-server-exmaple does not exist "
+    "in the registry",
+    "Correct the name. For an internal package, use an npm scope your organization owns or "
+    "configure the private registry for that name.",
+    "Packages from a private registry: only the public registries are asked.",
+    (_CWE_427,),
+)
+MCP_NEW_PACKAGE = Rule(
+    "MCP-PKG-006",
+    "MCP package is very new",
+    Severity.LOW,
+    "The package was first published less than 30 days ago.",
+    "Malicious packages are usually found and removed within days or weeks, so a very new "
+    "package has had little scrutiny.",
+    "low MCP-PKG-006 .mcp.json:mcpServers > x npm package some-mcp 0.1.0 was first published "
+    "3 day(s) ago",
+    "Check who publishes the package before you use it.",
+    "Every honest package is new at some point.",
+    (_CWE_1357,),
+)
 FMT_NOT_ANALYSED = Rule(
     "MS-FMT-001",
     "Format not analysed",
@@ -687,6 +759,10 @@ RULES: tuple[Rule, ...] = (
     MCP_LENGTH,
     MCP_UNPINNED,
     MCP_LOOKALIKE,
+    MCP_INSTALL_SCRIPT,
+    MCP_VULNERABLE,
+    MCP_MISSING,
+    MCP_NEW_PACKAGE,
     FMT_NOT_ANALYSED,
     FMT_UNSUPPORTED_COMPRESSION,
     FMT_MALFORMED_CONTAINER,

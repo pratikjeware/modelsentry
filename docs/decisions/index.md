@@ -16,3 +16,4 @@ new ADR that supersedes the old one.
 | [0008](0008-mcp-configuration-reading.md) | Reading MCP client configurations | Accepted |
 | [0009](0009-mcp-description-rules.md) | Rules for poisoned MCP definitions | Accepted |
 | [0010](0010-mcp-package-checks.md) | Offline checks of MCP packages | Accepted |
+| [0011](0011-registry-lookups.md) | Registry and vulnerability lookups | Accepted |

@@ -91,6 +91,9 @@ release when the finding catalogue is written in M7).
 - MCP servers and the Docker sandbox (M3/M4). So far only client configurations are read:
   as bounded JSON, without starting a server, expanding variables or printing the values of
   environment variables and headers. Tool definitions are read from saved files.
+- **Registry lookups** (`mcp audit --online` only) tell npm, PyPI and OSV the names and
+  versions of the configured packages. Private package names are sent too. Answers are
+  bounded and treated as untrusted; no package is downloaded.
 - **Reworded poisoning.** The definition rules look for known phrases in English. An
   instruction in other words or another language is not found.
 - Protecting against a malicious maintainer with write access to `main`.

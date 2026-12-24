@@ -7,6 +7,9 @@ import pytest
 from typer.testing import CliRunner
 
 from modelsentry.cli import app
+from modelsentry.mcp.errors import RegistryError
+from modelsentry.mcp.package_refs import Ecosystem
+from modelsentry.mcp.registry import HttpRegistry
 
 runner = CliRunner()
 
@@ -96,3 +99,22 @@ def test_audit_reports_packages_and_incomplete_configurations(tmp_path: Path) ->
     result = runner.invoke(app, ["mcp", "audit", partly])
     assert result.exit_code == 1
     assert "server 'bad'" in result.output
+
+
+def test_audit_online(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def answer(self: HttpRegistry, ecosystem: Ecosystem, name: str) -> None:
+        del self, ecosystem
+        if name == "broken":
+            msg = "no answer"
+            raise RegistryError(msg)
+
+    monkeypatch.setattr(HttpRegistry, "package", answer)
+    target = write(tmp_path / "mcp.json", {"s": {"command": "npx", "args": ["gone@1.0.0"]}})
+    assert runner.invoke(app, ["mcp", "audit", target]).exit_code == 0
+    result = runner.invoke(app, ["mcp", "audit", "--online", target])
+    assert result.exit_code == 1
+    assert "MCP-PKG-005" in result.output
+    target = write(tmp_path / "mcp.json", {"s": {"command": "npx", "args": ["broken@1.0.0"]}})
+    result = runner.invoke(app, ["mcp", "audit", "--online", target])
+    assert result.exit_code == 1
+    assert "broken@1.0.0 was not checked: no answer" in result.output

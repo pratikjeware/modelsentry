@@ -9,3 +9,7 @@ class McpConfigError(ModelSentryError):
 
 class CaptureError(ModelSentryError):
     """A file with captured server definitions cannot be read or is not one."""
+
+
+class RegistryError(ModelSentryError):
+    """A package registry or the OSV database gave no usable answer."""

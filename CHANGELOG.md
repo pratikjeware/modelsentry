@@ -23,6 +23,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M3: `modelsentry mcp audit --online` looks packages up in npm, PyPI and OSV: install
+  scripts, known vulnerabilities and malware, missing and very new packages
+  (`MCP-PKG-003`..`006`, ADR 0011). New runtime dependency: `httpx2`.
 - M3: `modelsentry mcp audit` reports packages that a client configuration runs without a
   fixed version (`MCP-PKG-001`) or whose name looks like a well-known MCP package
   (`MCP-PKG-002`, ADR 0010).

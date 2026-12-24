@@ -12,10 +12,12 @@ result. Exit codes:
 """
 
 import logging
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, NoReturn
 
+import httpx2
 import typer
 from rich.console import Console
 from rich.table import Table
@@ -36,7 +38,8 @@ from modelsentry.findings import ScanResult, Severity
 from modelsentry.log import configure_logging
 from modelsentry.mcp.config_parse import McpConfig, load_config
 from modelsentry.mcp.definitions import load_capture
-from modelsentry.mcp.package_rules import audit_config
+from modelsentry.mcp.package_rules import Lookups, audit_config
+from modelsentry.mcp.registry import TIMEOUT_SECONDS, HttpRegistry
 from modelsentry.mcp.shadowing import analyse_servers
 from modelsentry.models.external import crosscheck, default_tools
 from modelsentry.models.policy import default_policy, load_policy
@@ -330,6 +333,12 @@ def mcp_list(configs: _Configs) -> None:
 @mcp_app.command("audit")
 def mcp_audit(
     configs: _Configs,
+    online: Annotated[
+        bool,
+        typer.Option(
+            "--online", help="Also look packages up in npm, PyPI and OSV (sends their names)."
+        ),
+    ] = False,
     output_format: _Format = OutputFormat.TABLE,
     output: _Output = None,
     fail_on: _FailOn = Severity.HIGH,
@@ -337,16 +346,23 @@ def mcp_audit(
     """Check the packages that MCP client configurations run.
 
     Reports packages without a fixed version and names that look like a well-known MCP
-    package. Nothing is started, downloaded or contacted.
+    package. With --online, also reports known vulnerabilities, install scripts, missing
+    and very new packages. Nothing is installed or started.
 
-    Usage example: modelsentry mcp audit .mcp.json --fail-on medium
+    Usage example: modelsentry mcp audit .mcp.json --online --fail-on medium
     """
     loaded = _load_configs(configs)
-    results = [
-        ScanResult(config.path, "mcp-config", tuple(audit_config(config))) for config in loaded
-    ]
-    # Entries that were not understood were not checked either, so the audit cannot pass.
-    incomplete = _log_problems(loaded)
+    with httpx2.Client(timeout=TIMEOUT_SECONDS) as client:
+        lookups = Lookups(HttpRegistry(client), datetime.now(UTC)) if online else None
+        results = [
+            ScanResult(config.path, "mcp-config", tuple(audit_config(config, lookups)))
+            for config in loaded
+        ]
+    failures = lookups.failures if lookups else []
+    for failure in failures:
+        logger.error("%s", failure)
+    # What was not understood or not looked up was not checked, so the audit cannot pass.
+    incomplete = _log_problems(loaded) or bool(failures)
     _report(results, output_format, output, fail_on)
     if incomplete:
         raise typer.Exit(code=1)

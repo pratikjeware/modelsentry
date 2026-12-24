@@ -33,6 +33,10 @@ Every finding ID ModelSentry reports, with its default severity. Each page expla
 | [MCP-DESC-006](MCP-DESC-006.md) | MCP tool description is unusually long | info |
 | [MCP-PKG-001](MCP-PKG-001.md) | MCP server runs a package without a fixed version | medium |
 | [MCP-PKG-002](MCP-PKG-002.md) | MCP package name looks like a well-known one | high |
+| [MCP-PKG-003](MCP-PKG-003.md) | Installing the MCP package runs code | medium |
+| [MCP-PKG-004](MCP-PKG-004.md) | MCP package has a known vulnerability | high |
+| [MCP-PKG-005](MCP-PKG-005.md) | MCP package does not exist | high |
+| [MCP-PKG-006](MCP-PKG-006.md) | MCP package is very new | low |
 | [MS-FMT-001](MS-FMT-001.md) | Format not analysed | info |
 | [MS-FMT-002](MS-FMT-002.md) | Unsupported compression | medium |
 | [MS-FMT-003](MS-FMT-003.md) | Malformed container | medium |
