@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- M7: the milestone report.
+
 ## [1.0.0] - 2026-12-24
 
 First release. The package is called `modelsentry-scanner`, the command `modelsentry` (ADR 0020).

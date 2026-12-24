@@ -48,7 +48,7 @@ docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox
 modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.server
 ```
 
-More in the [documentation](docs/index.md): [usage](docs/usage.md),
+More in the [documentation](https://pratikjeware.github.io/modelsentry/): [usage](docs/usage.md),
 [finding catalogue](docs/reference/findings/index.md), [architecture](docs/architecture.md) and
 [threat model](docs/threat-model.md).
 
@@ -495,7 +495,7 @@ rule Pickle_Dangerous_Import_OS_System
 - [x] MkDocs: finding catalogue (each ID: description, why dangerous, evidence example, remediation, references). Implementation: `modelsentry/rules.py`, [46 pages](docs/reference/findings/index.md).
 - [x] README with demo GIF and quickstart. `hf://org/model` is not supported, and configurations are checked with `modelsentry mcp audit ~/.claude.json` (ADR 0019).
 - [ ] Blog: "State of the AI supply chain: N models and M MCP servers scanned" + CFP.
-- [ ] Publish to PyPI. Prepared: `.github/workflows/release.yml` ([steps](docs/releasing.md)).
+- [x] Publish to PyPI: [`modelsentry-scanner`](https://pypi.org/project/modelsentry-scanner/) (ADR 0020). Implementation: `.github/workflows/release.yml` ([steps](docs/releasing.md)).
 
 **Acceptance:** v1.0.0 release on PyPI + GitHub Marketplace action.
 
