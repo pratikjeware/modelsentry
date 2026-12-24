@@ -7,7 +7,7 @@ GitHub Pages ([ADR 0019](decisions/0019-release-1-0.md)). Nothing else publishes
 
 | Where | Setting |
 |---|---|
-| [PyPI, Publishing](https://pypi.org/manage/account/publishing/) | Add a pending publisher for GitHub: owner `pratikjeware`, repository `modelsentry`, workflow `release.yml`, environment `pypi`. The project name must equal `name` in `pyproject.toml`. This does not reserve the name. |
+| [PyPI, Publishing](https://pypi.org/manage/account/publishing/) | Add a pending publisher for GitHub: owner `pratikjeware`, repository `modelsentry`, workflow `release.yml`, environment `pypi`. The project name is `modelsentry-scanner`. This does not reserve the name. |
 | GitHub, Settings > Environments | Create `pypi` with yourself as required reviewer, so that every upload waits for your approval. |
 | GitHub, Settings > Pages | Source: GitHub Actions. |
 | GitHub, Settings > Environments > `github-pages` | Allow deployments from tags that match `v*`. |

@@ -18,7 +18,7 @@ in a Docker sandbox without a network. It runs on your machine, in CI and as a
 You need [uv](https://docs.astral.sh/uv/). It gets Python 3.12 if you do not have it.
 
 ```bash
-uv tool install git+https://github.com/pratikjeware/modelsentry
+uv tool install modelsentry-scanner       # the command is called modelsentry
 
 modelsentry scan path/to/model.pt         # exit code 1 on a high or critical finding
 modelsentry scan models/ --format sarif --output report.sarif
@@ -55,8 +55,9 @@ More in the [documentation](docs/index.md): [usage](docs/usage.md),
 ## Status
 
 Milestones M0 to M6 of the [plan](#7-milestone-based-implementation-plan) are built, with a report for
-each in [`docs/milestones/`](docs/milestones/M6.md). Version 1.0.0 is being prepared (M7). It is not on PyPI
-yet: **the PyPI package called `modelsentry` is a different project.**
+each in [`docs/milestones/`](docs/milestones/M6.md). Version 1.0.0 is the first release.
+
+**The package is called `modelsentry-scanner`.** The PyPI package `modelsentry` is a different project.
 
 ## Features
 

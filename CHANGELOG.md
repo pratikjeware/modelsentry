@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
+First release. The package is called `modelsentry-scanner`, the command `modelsentry` (ADR 0020).
+
 ### Fixed
 
 - **A wrong checksum in a zip file no longer hides a pickle.** PyTorch may load such files, but

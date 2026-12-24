@@ -8,6 +8,6 @@ defanged samples that the scanner is measured against.
 
 from importlib.metadata import version
 
-__version__ = version("modelsentry")
+__version__ = version("modelsentry-scanner")
 
 __all__ = ["__version__"]

@@ -11,9 +11,8 @@ It is measured in CI against a safe, labelled corpus: all 79 malicious samples a
 the 56 benign ones has a high or critical finding. It has also scanned
 [2,000 public models and 308 public MCP servers](evaluation.md#research-sweep).
 
-!!! info "Project status: preparing version 1.0.0"
-    Milestones M0 to M6 are built; the [last report](milestones/M6.md) links the results.
-    There is no package on PyPI yet, so [install from source](installation.md). The PyPI package called
+!!! info "The package is called `modelsentry-scanner`"
+    [Install it](installation.md) under that name. The command is `modelsentry`. The PyPI package called
     `modelsentry` is a different project.
 
 ## Where to start
