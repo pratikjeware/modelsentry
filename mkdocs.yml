@@ -93,6 +93,8 @@ nav:
           - "MCP-SRC-002": reference/findings/MCP-SRC-002.md
           - "MCP-SRC-003": reference/findings/MCP-SRC-003.md
           - "MCP-SRC-004": reference/findings/MCP-SRC-004.md
+          - "MCP-PIN-001": reference/findings/MCP-PIN-001.md
+          - "MCP-PIN-002": reference/findings/MCP-PIN-002.md
           - "MS-FMT-001": reference/findings/MS-FMT-001.md
           - "MS-FMT-002": reference/findings/MS-FMT-002.md
           - "MS-FMT-003": reference/findings/MS-FMT-003.md
@@ -114,6 +116,7 @@ nav:
       - "0011 Registry lookups": decisions/0011-registry-lookups.md
       - "0012 MCP source code rules": decisions/0012-mcp-source-rules.md
       - "0013 Sandboxed introspection": decisions/0013-sandboxed-introspection.md
+      - "0014 Pinned definitions": decisions/0014-pinned-definitions.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md

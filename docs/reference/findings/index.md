@@ -41,6 +41,8 @@ Every finding ID ModelSentry reports, with its default severity. Each page expla
 | [MCP-SRC-002](MCP-SRC-002.md) | MCP tool argument is used as a file path | medium |
 | [MCP-SRC-003](MCP-SRC-003.md) | MCP server sends its environment over the network | high |
 | [MCP-SRC-004](MCP-SRC-004.md) | MCP server executes code built at run time | medium |
+| [MCP-PIN-001](MCP-PIN-001.md) | MCP definition changed since it was pinned | high |
+| [MCP-PIN-002](MCP-PIN-002.md) | MCP server offers something new since it was pinned | medium |
 | [MS-FMT-001](MS-FMT-001.md) | Format not analysed | info |
 | [MS-FMT-002](MS-FMT-002.md) | Unsupported compression | medium |
 | [MS-FMT-003](MS-FMT-003.md) | Malformed container | medium |

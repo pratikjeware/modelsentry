@@ -164,6 +164,7 @@ flowchart LR
 | `modelsentry/mcp/registry.py`, `package_meta.py` | HTTP client for npm, PyPI and OSV, and the pure checks of their answers (ADR 0011). The only network access in the package. |
 | `modelsentry/mcp/static_source.py`, `semgrep/` | Runs Semgrep on server source code, and the rules it uses (ADR 0012). |
 | `modelsentry/mcp/sandbox.py`, `introspect.py` | Docker command line for untrusted servers, and the MCP client that lists what they offer (ADR 0013). |
+| `modelsentry/mcp/pins.py` | Stores approved server definitions in SQLite and finds later changes (ADR 0014). |
 | `modelsentry/mcp/definitions.py` | Reads captured server definitions and lists every string in them. |
 | `modelsentry/mcp/visible_text.py` | Finds invisible characters and normalises text for matching. |
 | `modelsentry/mcp/description_rules.py`, `shadowing.py` | Rules for one definition, and for servers that interfere with each other (ADR 0009). |
@@ -255,5 +256,6 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
   package checks behind `modelsentry mcp audit`,
   source code rules behind `modelsentry mcp source`,
   and the sandbox behind `modelsentry mcp introspect`.
-- **M4** adds behavioural checks in the sandbox and pinning. The test servers live in
+- **M4** adds pinning (`modelsentry mcp pin` and `mcp verify`, done) and behavioural checks in
+  the sandbox. The test servers live in
   `corpus/mcp_servers/`.

@@ -94,6 +94,9 @@ release when the finding catalogue is written in M7).
   network, write access, rights or environment variables, and with limits on memory,
   processes, time and output (ADR 0013). A flaw in the kernel or in Docker could still let a
   server escape. What a server does when its tools are called is not observed before M4.
+- **Pins** (`mcp pin`, `mcp verify`) are a plain file of the user. A server that runs outside
+  the sandbox with the user's rights can change it, and `verify` then sees no difference
+  (ADR 0014).
 - **Registry lookups** (`mcp audit --online` only) tell npm, PyPI and OSV the names and
   versions of the configured packages. Private package names are sent too. Answers are
   bounded and treated as untrusted; no package is downloaded.

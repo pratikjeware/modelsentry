@@ -2,11 +2,11 @@
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
 
-| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `evaluate`, `crosscheck` | `corpus` commands, `mcp introspect` | `mcp list` |
+| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `mcp verify`, `evaluate`, `crosscheck` | `corpus` commands, `mcp introspect`, `mcp pin` | `mcp list` |
 |---|---|---|---|
 | `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success | Success |
-| `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees | Expected failure (message logged) | A server entry could not be understood |
-| `2` | Invalid usage or configuration (bad option, missing path, invalid policy, Semgrep missing or failed) | Invalid usage, or the server could not be asked | Invalid usage, or not an MCP configuration |
+| `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees / a server has no pin | Expected failure (message logged) | A server entry could not be understood |
+| `2` | Invalid usage or configuration (bad option, missing path, invalid policy, Semgrep missing or failed) | Invalid usage, or the server could not be asked or pinned | Invalid usage, or not an MCP configuration |
 
 ## Global options
 
@@ -246,6 +246,43 @@ $ uv run modelsentry mcp check files.json
 
 Your environment variables are not passed on. If a server does not start without a key, give
 it an invented one: `-- env API_KEY=dummy node index.js`.
+
+## `modelsentry mcp pin` and `mcp verify`
+
+A server can change its tools after you have approved it (a rug pull). `mcp pin` remembers
+what a server offers now; `mcp verify` compares a newer capture with that. Both read files
+written by [`mcp introspect`](#modelsentry-mcp-introspect).
+
+| Rule | Reports |
+|---|---|
+| `MCP-PIN-001` (high) | A tool, prompt, resource template or the instructions changed |
+| `MCP-PIN-002` (medium) | A tool, prompt or resource template is new |
+
+| Argument / option | Default | Meaning |
+|---|---|---|
+| `CAPTURES...` | required | JSON files. Servers are recognised by their name, so use the same `--name` each time. |
+| `--format`, `--output`, `--fail-on` | as for `scan` | Only `mcp verify`. |
+
+The pins are kept in `~/.modelsentry/pins.db`; `MODELSENTRY_PIN_STORE` chooses another file.
+Check a capture before you pin it, because a pin accepts it as it is. Pinning again replaces
+the earlier pin. Removed definitions and changed resources are not reported.
+
+```console
+$ uv run modelsentry mcp introspect corpus/mcp_servers --name notes -- \
+    python -m rugpull.server 1 > notes.json
+$ uv run modelsentry mcp check notes.json && uv run modelsentry mcp pin notes.json
+$ uv run modelsentry mcp introspect corpus/mcp_servers --name notes -- \
+    python -m rugpull.server 2 > notes.json
+$ uv run modelsentry mcp verify notes.json
+                                          ModelSentry scan
+┏━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity ┃ Rule        ┃ Location                          ┃ Message                             ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ high     │ MCP-PIN-001 │ notes.json:notes > tool save_note │ tool save_note changed              │
+│          │             │                                   │ (description) since the pin of      │
+│          │             │                                   │ 2026-12-24T02:49:30+00:00           │
+└──────────┴─────────────┴───────────────────────────────────┴─────────────────────────────────────┘
+```
 
 ## `modelsentry mcp source`
 

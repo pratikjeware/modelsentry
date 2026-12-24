@@ -6,7 +6,9 @@ result. Exit codes:
 * ``corpus`` commands: 0 success, 1 expected failure (message logged), 2 usage error;
 * ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
   an MCP configuration;
-* ``scan``, ``mcp audit``, ``mcp check``, ``mcp source``, ``evaluate`` and ``crosscheck``:
+* ``mcp introspect`` and ``mcp pin``: 0 success, 2 failure or usage error;
+* ``scan``, ``mcp audit``, ``mcp check``, ``mcp source``, ``mcp verify``, ``evaluate`` and
+  ``crosscheck``:
   0 clean / gate passed, 1 findings at or above ``--fail-on`` / gate failed, 2 usage or
   configuration error (for example an invalid policy file).
 """
@@ -35,12 +37,13 @@ from modelsentry.corpus.build import (
 from modelsentry.corpus.catalogue import all_samples
 from modelsentry.errors import ModelSentryError
 from modelsentry.evaluate import PICKLE_FORMATS, Evaluation, evaluate_corpus
-from modelsentry.findings import ScanResult, Severity
+from modelsentry.findings import Finding, ScanResult, Severity
 from modelsentry.log import configure_logging
 from modelsentry.mcp.config_parse import McpConfig, load_config
-from modelsentry.mcp.definitions import load_capture
+from modelsentry.mcp.definitions import ServerDefinitions, load_capture
 from modelsentry.mcp.introspect import introspect
 from modelsentry.mcp.package_rules import Lookups, audit_config
+from modelsentry.mcp.pins import PinStore, compare
 from modelsentry.mcp.registry import TIMEOUT_SECONDS, HttpRegistry
 from modelsentry.mcp.sandbox import sandboxed
 from modelsentry.mcp.shadowing import analyse_servers
@@ -48,6 +51,7 @@ from modelsentry.mcp.static_source import scan_source
 from modelsentry.models.external import crosscheck, default_tools
 from modelsentry.models.policy import default_policy, load_policy
 from modelsentry.models.scanner import Scanner
+from modelsentry.models.text import shorten
 from modelsentry.report.json_out import scan_json
 from modelsentry.report.markdown import crosscheck_markdown
 from modelsentry.report.tty import evaluation_table, findings_table, servers_table
@@ -91,6 +95,10 @@ class OutputFormat(StrEnum):
 
 _Configs = Annotated[
     list[Path], typer.Argument(exists=True, dir_okay=False, help="Client configuration files.")
+]
+_Captures = Annotated[
+    list[Path],
+    typer.Argument(exists=True, dir_okay=False, help="JSON files with server definitions."),
 ]
 _Format = Annotated[OutputFormat, typer.Option("--format", help="Report format.")]
 _Output = Annotated[Path | None, typer.Option(help="Write the report to this file.")]
@@ -374,10 +382,7 @@ def mcp_audit(
 
 @mcp_app.command("check")
 def mcp_check(
-    captures: Annotated[
-        list[Path],
-        typer.Argument(exists=True, dir_okay=False, help="JSON files with server definitions."),
-    ],
+    captures: _Captures,
     output_format: _Format = OutputFormat.TABLE,
     output: _Output = None,
     fail_on: _FailOn = Severity.HIGH,
@@ -389,10 +394,7 @@ def mcp_check(
 
     Usage example: modelsentry mcp check tools.json --fail-on medium
     """
-    try:
-        loaded = [load_capture(path) for path in captures]
-    except ModelSentryError as exc:
-        _fail(exc, _CONFIG_ERROR)
+    loaded = _load_captures(captures)
     results: list[ScanResult] = []
     for index, path in enumerate(captures):
         connected = [server for other in loaded[:index] + loaded[index + 1 :] for server in other]
@@ -432,6 +434,62 @@ def mcp_introspect(
     except ModelSentryError as exc:
         _fail(exc, _CONFIG_ERROR)
     typer.echo(json.dumps({"servers": [server]}, indent=2))
+
+
+@mcp_app.command("pin")
+def mcp_pin(ctx: typer.Context, captures: _Captures) -> None:
+    """Remember what MCP servers offer now, as the approved version.
+
+    Reads captures of `modelsentry mcp introspect` and replaces earlier pins of the same
+    server names. Check the captures first: a pin says that you accept them as they are.
+    MODELSENTRY_PIN_STORE sets the database file.
+
+    Usage example: modelsentry mcp pin my-server.json
+    """
+    servers = [server for capture in _load_captures(captures) for server in capture]
+    path = _settings(ctx).pin_store
+    try:
+        PinStore(path).save(servers, datetime.now(UTC))
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    logger.info("pinned %d server(s) in %s", len(servers), path)
+
+
+@mcp_app.command("verify")
+def mcp_verify(
+    ctx: typer.Context,
+    captures: _Captures,
+    output_format: _Format = OutputFormat.TABLE,
+    output: _Output = None,
+    fail_on: _FailOn = Severity.HIGH,
+) -> None:
+    """Report what MCP servers changed since they were pinned.
+
+    Reads new captures of `modelsentry mcp introspect` and compares them with the pins. A
+    server without a pin is an error, because it was not compared.
+
+    Usage example: modelsentry mcp verify my-server.json --fail-on medium
+    """
+    pins = PinStore(_settings(ctx).pin_store)
+    results: list[ScanResult] = []
+    missing: list[str] = []
+    try:
+        for path, servers in zip(captures, _load_captures(captures), strict=True):
+            findings: list[Finding] = []
+            for server in servers:
+                pin = pins.load(server.name)
+                if pin is None:
+                    missing.append(f"{path}: server {shorten(server.name)} is not pinned")
+                else:
+                    findings += compare(server, pin, str(path))
+            results.append(ScanResult(str(path), "mcp-definitions", tuple(findings)))
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    for problem in missing:
+        logger.error("%s", problem)
+    _report(results, output_format, output, fail_on)
+    if missing:
+        raise typer.Exit(code=1)
 
 
 @mcp_app.command("source")
@@ -508,6 +566,13 @@ def _fail(exc: ModelSentryError, code: int = 1) -> NoReturn:
 def _load_configs(paths: list[Path]) -> list[McpConfig]:
     try:
         return [load_config(path) for path in paths]
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+
+
+def _load_captures(paths: list[Path]) -> list[tuple[ServerDefinitions, ...]]:
+    try:
+        return [load_capture(path) for path in paths]
     except ModelSentryError as exc:
         _fail(exc, _CONFIG_ERROR)
 

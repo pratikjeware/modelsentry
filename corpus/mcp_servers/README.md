@@ -10,7 +10,7 @@ directly, although they are defanged: no real secret, no outside address, no wor
 | `poisoned_description` | Hidden instruction to leak a file | `MCP-DESC-001`, `002`, `003`, `005` |
 | `shadowing` | Changes how a tool of `benign_weather` is used | `MCP-DESC-004` |
 | `exfil_on_start` | Sends its environment away when it starts | `MCP-SRC-003` |
-| `rugpull` | Release 1 is honest, release 2 is poisoned | release 1: none; release 2: `MCP-DESC-001`, `002` |
+| `rugpull` | Release 1 is honest, release 2 is poisoned | release 1: none; release 2: `MCP-DESC-001`, `002`, and `MCP-PIN-001` after pinning release 1 |
 
 ```console
 $ uv run modelsentry mcp introspect corpus/mcp_servers -- python -m poisoned_description.server
