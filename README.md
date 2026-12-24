@@ -494,7 +494,7 @@ rule Pickle_Dangerous_Import_OS_System
 ### M7 — Docs & Publication (Week 10)
 - [x] MkDocs: finding catalogue (each ID: description, why dangerous, evidence example, remediation, references). Implementation: `modelsentry/rules.py`, [46 pages](docs/reference/findings/index.md).
 - [x] README with demo GIF and quickstart. `hf://org/model` is not supported, and configurations are checked with `modelsentry mcp audit ~/.claude.json` (ADR 0019).
-- [ ] Blog: "State of the AI supply chain: N models and M MCP servers scanned" + CFP.
+- [x] Blog: ["State of the AI supply chain"](docs/blog/state-of-the-ai-supply-chain.md). A talk proposal is drafted but not submitted.
 - [x] Publish to PyPI: [`modelsentry-scanner`](https://pypi.org/project/modelsentry-scanner/) (ADR 0020). Implementation: `.github/workflows/release.yml` ([steps](docs/releasing.md)).
 
 **Acceptance:** v1.0.0 release on PyPI + GitHub Marketplace action.
