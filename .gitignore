@@ -21,6 +21,9 @@ site/
 # Generated corpus: built on demand, never committed (docs/decisions/0002-generated-corpus.md)
 corpus/generated/
 
+# Sweep results name artifacts that may be unreported: never commit them (ADR 0018)
+sweep/data/
+
 # Local settings and secrets
 .env
 .env.*

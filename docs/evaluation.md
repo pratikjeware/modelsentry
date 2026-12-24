@@ -260,3 +260,31 @@ modelsentry scan-changes "$(git hash-object -t tree /dev/null)"
 ```
 
 These repositories were also used to tune the rules, and their content changes over time.
+
+## Trial of the MCP sweep
+
+On 2026-12-24 `sweep/mcp_registry_sweep.py` scanned 23 servers, drawn at random (seed 0): 13 npm or
+PyPI packages of the official registry, which listed 104,273 servers, and 10 packages with "mcp" in
+their name out of 1,000 results of npm's search. The sample is too small for conclusions about all servers. It was meant to find
+problems of the tools.
+
+| Step | Servers |
+|---|---:|
+| Installed without running their code | 23 of 23 |
+| Source code searched | 23 of 23 |
+| Started in the sandbox and listed their tools (288 tools) | 14 of 23 |
+| README tells users to run it without a version, never with one | 21 of 23 |
+
+Three servers had a high finding, none a critical one, and none looks malicious. In two, Semgrep
+could not search a file completely (`MS-SCAN-001`). In one, a tool description names the file where
+the server keeps its own credentials (`MCP-DESC-002`).
+
+A first run reported a fourth server for sending its environment over the network (`MCP-SRC-003`). It
+only wrote to the input of a child process, so the rule was corrected. The same run showed that
+three servers need the arguments the registry lists for them; the sweep now passes these.
+
+The nine servers that did not start need a key or a network, or fail for another reason. Two of them
+do not limit the version of the MCP SDK they depend on and no longer work with its current one.
+
+One server takes about 12 seconds. The Hugging Face sweep has only been tested with a simulated Hub so
+far.

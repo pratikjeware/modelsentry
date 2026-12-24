@@ -48,7 +48,7 @@ jobs:
       - name: Unused or missing dependencies
         run: uv run deptry .
       - name: Tests and coverage
-        run: uv run pytest --cov=modelsentry --cov-branch --cov-fail-under=85
+        run: uv run pytest --cov --cov-branch --cov-fail-under=85
 
   corpus:
     name: Corpus build, verify, reproducibility, detection
@@ -96,6 +96,8 @@ jobs:
       - run: uv sync
       - name: Pull the sandbox image
         run: docker pull "$(uv run python -c 'from modelsentry.config import PYTHON_IMAGE; print(PYTHON_IMAGE)')"
+      - name: Pull the image that installs npm packages for the sweep
+        run: docker pull "$(uv run python -c 'from sweep.install import NODE_IMAGE; print(NODE_IMAGE)')"
       - name: Build the image of mcp monitor (Python, Node.js, strace)
         run: docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox
       - name: Integration tests (planted behaviour is found, benign server is clean)
@@ -175,11 +177,11 @@ jobs:
           enable-cache: true
       - run: uv sync
       - name: Bandit (medium and high)
-        run: uv run bandit -c pyproject.toml -r modelsentry -ll
+        run: uv run bandit -c pyproject.toml -r modelsentry sweep -ll
       - name: Semgrep project rules (self-test)
         run: uvx "semgrep==$SEMGREP_VERSION" --test rules/semgrep
       - name: Semgrep project rules (no loader/render calls)
-        run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --config rules/semgrep/forbidden-loaders.yaml modelsentry
+        run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --config rules/semgrep/forbidden-loaders.yaml modelsentry sweep
       - name: Semgrep rules for MCP servers (self-test)
         run: uvx "semgrep==$SEMGREP_VERSION" --test --config modelsentry/mcp/semgrep tests/semgrep
       - name: mcp source finds the fixtures with the real Semgrep
@@ -190,7 +192,7 @@ jobs:
           uv run modelsentry mcp source tests/semgrep || status=$?
           test "$status" -eq 1
       - name: Semgrep p/python (fail on high severity)
-        run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --severity ERROR --config p/python modelsentry
+        run: uvx "semgrep==$SEMGREP_VERSION" scan --metrics=off --error --severity ERROR --config p/python modelsentry sweep
       - name: pip-audit (locked runtime and dev dependencies)
         run: |
           uv export --all-groups --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"

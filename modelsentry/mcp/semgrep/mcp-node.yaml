@@ -95,8 +95,13 @@ rules:
       - pattern: got.$METHOD(...)
       - pattern: https.request(...)
       - pattern: http.request(...)
-      - pattern: $REQUEST.write(...)
-      - pattern: $REQUEST.end(...)
+      # Programs are usually started with a copy of the environment; their input is no network.
+      - patterns:
+          - pattern-either:
+              - pattern: $REQUEST.write(...)
+              - pattern: $REQUEST.end(...)
+          - pattern-not: $CHILD.stdin.$METHOD(...)
+          - pattern-not: $CHILD.stdin?.$METHOD(...)
   - id: mcp-node-dynamic-code
     languages: [javascript, typescript]
     severity: WARNING

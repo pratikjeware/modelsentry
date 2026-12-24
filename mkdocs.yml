@@ -53,6 +53,7 @@ nav:
       - Architecture: architecture.md
       - Threat model: threat-model.md
       - Evaluation: evaluation.md
+      - Research sweep: research-sweep.md
   - Reference:
       - Corpus catalogue: reference/corpus.md
       - Defanged payloads: reference/payloads.md
@@ -125,6 +126,7 @@ nav:
       - "0015 Watching running servers": decisions/0015-behaviour-monitoring.md
       - "0016 SARIF and CycloneDX reports": decisions/0016-report-formats.md
       - "0017 Policy file and GitHub Action": decisions/0017-policy-and-github-action.md
+      - "0018 Research sweep": decisions/0018-research-sweep.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md

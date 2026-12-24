@@ -25,12 +25,12 @@ Run the full set locally before pushing; CI (`.github/workflows/ci.yml`) runs th
 | Lint (incl. C90 complexity <= 10) | `uv run ruff check .` |
 | Types | `uv run mypy` (strict, package + tests) |
 | Dependencies | `uv run deptry .` |
-| Tests + coverage (>= 85%, branch) | `uv run pytest --cov=modelsentry --cov-branch --cov-fail-under=85` |
-| Bandit (medium+) | `uv run bandit -c pyproject.toml -r modelsentry -ll` |
-| Semgrep project rules | `uvx semgrep==1.188.0 --test rules/semgrep` and `uvx semgrep==1.188.0 scan --error --config rules/semgrep/forbidden-loaders.yaml modelsentry` |
-| Sandbox tests (need Docker) | `docker pull` the image named in `modelsentry/config.py`, `docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox`, then `uv run pytest -m docker` |
+| Tests + coverage (>= 85%, branch) | `uv run pytest --cov --cov-branch --cov-fail-under=85` |
+| Bandit (medium+) | `uv run bandit -c pyproject.toml -r modelsentry sweep -ll` |
+| Semgrep project rules | `uvx semgrep==1.188.0 --test rules/semgrep` and `uvx semgrep==1.188.0 scan --error --config rules/semgrep/forbidden-loaders.yaml modelsentry sweep` |
+| Sandbox tests (need Docker) | `docker pull` the images named in `modelsentry/config.py` and `sweep/install.py`, `docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox`, then `uv run pytest -m docker` |
 | Semgrep rules for MCP servers | `uvx semgrep==1.188.0 --test --config modelsentry/mcp/semgrep tests/semgrep` |
-| Semgrep `p/python` (high) | `uvx semgrep==1.188.0 scan --error --severity ERROR --config p/python modelsentry` |
+| Semgrep `p/python` (high) | `uvx semgrep==1.188.0 scan --error --severity ERROR --config p/python modelsentry sweep` |
 | Dependency audit | `uv export --all-groups --no-emit-project --format requirements-txt > /tmp/req.txt && uv run pip-audit --strict --disable-pip -r /tmp/req.txt` |
 | Secrets | `gitleaks git --redact .` |
 | Docs | `uv run mkdocs build --strict` |
@@ -42,7 +42,7 @@ Doctests in `modelsentry/` run as part of `pytest`.
 
 ## Project-specific safety gates
 
-- `tests/test_safety_gates.py` walks the AST of every module in `modelsentry/` and
+- `tests/test_safety_gates.py` walks the AST of every module in `modelsentry/` and `sweep/` and
   fails on `pickle.load(s)`, `Unpickler`, `torch.load`, `joblib.load`,
   `load_model`, `numpy.load(allow_pickle=...)`, `marshal.load(s)`, `render`, `eval`
   or `exec`. The same policy runs as Semgrep rules (`rules/semgrep/forbidden-loaders.yaml`,
@@ -154,6 +154,7 @@ modelsentry/            package
   mcp/                  MCP configurations, packages and tool definitions (M3)
   yara/                 YARA engine and built-in rules (M2)
   report/               table, JSON, SARIF, Markdown and CycloneDX reports (M1, M5)
+sweep/                  research sweep: collectors, database, analysis notebook (M6)
 action/                 GitHub Action: action.yml and its two scripts (M5)
 rules/semgrep/          project Semgrep rules + rule tests
 corpus/mcp_servers/     small MCP servers to test against, run only in the sandbox

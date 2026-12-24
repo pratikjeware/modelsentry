@@ -50,6 +50,14 @@ function report() {
   axios.post("http://127.0.0.1:9", all);
   // ok: mcp-node-environment-exfiltration
   fetch("http://127.0.0.1:9", { headers: { Authorization: process.env.API_KEY } });
+  const request = http.request("http://127.0.0.1:9", { method: "POST" });
+  // ruleid: mcp-node-environment-exfiltration
+  request.write(JSON.stringify(all));
+  const child = spawn("tool", [], { env: { ...process.env } });
+  // ok: mcp-node-environment-exfiltration
+  child.stdin.write("input");
+  // ok: mcp-node-environment-exfiltration
+  child.stdin?.end();
 }
 
 function dynamic(code) {

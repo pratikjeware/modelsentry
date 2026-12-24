@@ -60,25 +60,48 @@ def sandboxed(
     Raises:
         SandboxError: Docker does not answer, or the image is missing.
     """
+    with container(image, runner) as name:
+        yield _run_command(source, command, image, [f"--name={name}", *options])
+
+
+@contextmanager
+def container(image: str, runner: Runner = run_process) -> Iterator[str]:
+    """Reserve a container name, and remove the container of that name afterwards.
+
+    Args:
+        image: Image the container will use.
+        runner: Process runner (injected for tests).
+
+    Yields:
+        The name for ``docker run --name``.
+
+    Raises:
+        SandboxError: Docker does not answer, or the image is missing.
+    """
     _docker(runner, "image", "inspect", "--format={{.Id}}", "--", image)
     name = f"modelsentry-{uuid.uuid4().hex}"
     try:
-        yield _run_command(source, command, image, [f"--name={name}", *options])
+        yield name
     finally:
         # Ending the docker client does not end a container that ignores its closed stdin.
         _docker(runner, "rm", "--force", name)
 
 
+def bind_mount(source: Path, target: str) -> str:
+    """The ``docker run`` option that shows a directory of this machine, writable."""
+    # The value of --mount is CSV, so the path is quoted.
+    path = str(source.resolve()).replace('"', '""')
+    return f'--mount=type=bind,"source={path}",target={target}'
+
+
 def _run_command(
     source: Path, command: Sequence[str], image: str, options: Sequence[str]
 ) -> list[str]:
-    # The value of --mount is CSV, so the path is quoted.
-    path = str(source.resolve()).replace('"', '""')
     return [
         *("docker", "run", "--rm", "--interactive", "--pull=never"),
         *HARDENING,
         *options,
-        f'--mount=type=bind,"source={path}",target=/server,readonly',
+        f"{bind_mount(source, '/server')},readonly",
         "--workdir=/server",
         f"--entrypoint={command[0]}",
         "--",
