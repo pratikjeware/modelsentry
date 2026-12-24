@@ -24,7 +24,10 @@ def test_rule_ids_are_unique_and_well_formed() -> None:
         assert len(number) == 3
         assert rule.summary
         assert rule.description
+        assert rule.example
         assert rule.remediation
+        assert rule.false_positives
+        assert rule.references
 
 
 def test_every_rule_page_is_generated_and_current() -> None:

@@ -29,3 +29,4 @@ Direction marks in Arabic or Hebrew text. Emoji and flags are recognised. Some s
 - [Invariant Labs: MCP tool poisoning attacks](https://invariantlabs.ai/blog/mcp-security-notification)
 - [Unicode Standard: tag characters](https://www.unicode.org/charts/PDF/UE0000.pdf)
 - [OWASP MCP Top 10: MCP03 Tool Poisoning](https://owasp.org/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning)
+- [MITRE ATLAS AML.T0110 AI Agent Tool Poisoning](https://atlas.mitre.org/)

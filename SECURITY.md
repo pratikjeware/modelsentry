@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-ModelSentry is pre-release. Security fixes are made on `main` until 1.0.0.
+Until 1.0.0, security fixes are made on `main`. After that, the latest release gets them.
 
 ## Reporting a vulnerability
 

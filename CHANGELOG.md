@@ -27,6 +27,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **The GitHub Action moved to the root of the repository**, as the GitHub Marketplace requires. Replace
+  `pratikjeware/modelsentry/action@...` with `pratikjeware/modelsentry@...` (ADR 0019).
 - **Own policy files now add to the built-in pickle lists** instead of replacing them. Set
   `replace_built_in: true` for the old behaviour.
 - Git LFS pointers are a high finding (`MS-SCAN-002`) instead of an unknown format.
@@ -39,6 +41,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M7: workflows that publish a GitHub release to PyPI and the documentation to GitHub Pages, and
+  [instructions for maintainers](docs/releasing.md) (ADR 0019).
+- M7: README with a demo and a new quickstart, a diagram of the MCP scanner, a reviewed threat model, and
+  findings mapped to MITRE ATLAS 2026.12.
 - M6: [results of the sweep](docs/evaluation.md#research-sweep) of 2,000 models and 308 MCP servers,
   and the milestone report.
 - M6: tools for the [research sweep](docs/research-sweep.md) in `sweep/`: `hf_sweep.py` scans the

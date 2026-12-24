@@ -1,20 +1,20 @@
 # ModelSentry
 
-ModelSentry is a command-line scanner and CI gate for the AI supply chain. It will
-find code execution hidden in model files (pickle, PyTorch, joblib, NumPy, Keras,
-GGUF chat templates, ONNX) and poisoned tool descriptions, shadowing and rug pulls in MCP
-servers. It never loads or runs a model file, and starts an MCP server only in a sandbox.
+ModelSentry is a command-line scanner and CI gate for the AI supply chain. It finds code
+execution hidden in model files (pickle, PyTorch, joblib, NumPy, Keras, GGUF chat templates, ONNX) and
+poisoned tool descriptions, shadowing and rug pulls in MCP servers. It never loads or runs a model
+file, and starts an MCP server only in a sandbox.
 
-!!! info "Project status: milestone M5 complete"
-    M0 delivered the foundations: the project scaffold, every CI quality gate and a
-    **safe, labelled sample corpus**, now 79 malicious (defanged) and 56 benign
-    artifacts. M1 added the **pickle scanner** (`modelsentry scan`) for raw pickles,
-    PyTorch, joblib and NumPy files. M2 added **Keras, GGUF, ONNX and safetensors**
-    analysis and **YARA rules**: all 79 malicious samples are detected, with no high or
-    critical finding on any benign one. M3 adds **MCP servers**: their
-    configuration, packages, source code and tool definitions. M4 adds what they do when they run and what they change
-    after you approved them. M5 adds reports for other tools and the
-    [GitHub Action](github-action.md); see the [roadmap](https://github.com/pratikjeware/modelsentry#7-milestone-based-implementation-plan).
+![ModelSentry finds a system command in a PyTorch file and a look-alike MCP package](assets/demo.gif)
+
+It is measured in CI against a safe, labelled corpus: all 79 malicious samples are found, and none of
+the 56 benign ones has a high or critical finding. It has also scanned
+[2,000 public models and 308 public MCP servers](evaluation.md#research-sweep).
+
+!!! info "Project status: preparing version 1.0.0"
+    Milestones M0 to M6 are built; the [last report](milestones/M6.md) links the results.
+    There is no package on PyPI yet, so [install from source](installation.md). The PyPI package called
+    `modelsentry` is a different project.
 
 ## Where to start
 
@@ -28,6 +28,7 @@ servers. It never loads or runs a model file, and starts an MCP server only in a
 - [Scanner cross-check](reference/crosscheck.md): ModelSentry compared with picklescan, modelscan and fickling.
 - [Corpus catalogue](reference/corpus.md): every sample, generated from source.
 - [Development](development.md): contributing, quality gates, adding a corpus sample.
+- [Releasing](releasing.md): for maintainers.
 
 ## Safety principles
 

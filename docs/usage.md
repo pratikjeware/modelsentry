@@ -348,7 +348,10 @@ worthless copies of `~/.ssh/id_rsa`, `~/.ssh/id_ed25519`, `~/.aws/credentials` a
 | `SOURCE`, `COMMAND...` | required | As for `mcp introspect`. |
 | `--format`, `--fail-on` | as for `scan` | The report is written to stdout. |
 
-Build the image once. It contains Python 3.12, Node.js 24 and `strace`:
+Build the image once. It contains Python 3.12, Node.js 24 and `strace`. The first command needs a clone of
+the repository; without one, get
+[the file](https://github.com/pratikjeware/modelsentry/blob/main/modelsentry/mcp/Dockerfile.sandbox) and
+pass that instead:
 
 ```console
 $ docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox

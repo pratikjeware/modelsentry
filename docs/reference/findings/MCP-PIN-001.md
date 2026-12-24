@@ -28,3 +28,4 @@ Every normal update that rewords a description. Servers that put changing data, 
 
 - [Invariant Labs: MCP tool poisoning attacks](https://invariantlabs.ai/blog/mcp-security-notification)
 - [OWASP MCP Top 10: MCP03 Tool Poisoning](https://owasp.org/www-project-mcp-top-10/2025/MCP03-2025%E2%80%93Tool-Poisoning)
+- [MITRE ATLAS AML.T0109 AI Supply Chain Rug Pull](https://atlas.mitre.org/)

@@ -9,19 +9,39 @@
 | git | any recent | |
 | Docker | 29.x | Only for `modelsentry mcp introspect` and `mcp monitor`. Start the Docker service before using it. |
 
-## Install from source
+## Install the command
 
 ```bash
-git clone https://github.com/pratikjeware/modelsentry.git
-cd modelsentry
-uv sync            # creates .venv with locked runtime + dev dependencies
-uv run modelsentry --version
+uv tool install git+https://github.com/pratikjeware/modelsentry
+modelsentry --version
 ```
 
 Expected output:
 
 ```text
 modelsentry 0.1.0.dev0
+```
+
+To try it without installing:
+`uvx --from git+https://github.com/pratikjeware/modelsentry modelsentry --help`.
+
+!!! warning "Not on PyPI yet"
+    The PyPI package called `modelsentry` is a different project that watches models in production.
+    Do not install it for this one. Both use the command and the Python package `modelsentry`, so do not
+    put them into the same environment.
+
+`modelsentry mcp source` also needs [Semgrep](https://semgrep.dev/docs/), and `mcp monitor` needs an image
+that you build once ([Usage](usage.md#modelsentry-mcp-monitor)).
+
+## Install from a clone
+
+For development, and for the examples that use files of the repository:
+
+```bash
+git clone https://github.com/pratikjeware/modelsentry.git
+cd modelsentry
+uv sync            # creates .venv with locked runtime + dev dependencies
+uv run modelsentry --version
 ```
 
 To install only the runtime dependencies (no dev tools): `uv sync --no-dev`.

@@ -27,3 +27,4 @@ Independent packages with similar names, for example of two vendors.
 ## References
 
 - [CWE-1357: Reliance on Insufficiently Trustworthy Component](https://cwe.mitre.org/data/definitions/1357.html)
+- [MITRE ATLAS AML.T0011.001 Malicious Package](https://atlas.mitre.org/)

@@ -1,49 +1,64 @@
 # ModelSentry — Supply-Chain Security Scanner for AI Models & MCP Servers
 
-> **Suggested repo name:** `modelsentry`
-> **Tagline:** Find code execution in model files, poisoned tool descriptions and rug pulls in MCP servers before they reach your machine.
-> **Cost:** $0 (open-source analysis tools, Docker sandbox, free Hugging Face Hub API)
-> **Estimated effort:** 9–10 weeks part-time
+**Find code execution in model files, and poisoned tool descriptions and rug pulls in MCP servers,
+before they reach your machine.**
 
 [![CI](https://github.com/pratikjeware/modelsentry/actions/workflows/ci.yml/badge.svg)](https://github.com/pratikjeware/modelsentry/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-## Status
+![ModelSentry finds a system command in a PyTorch file and a look-alike MCP package](docs/assets/demo.gif)
 
-**Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA),
-M3 (MCP servers: static checks and introspection), M4 (behaviour and pinning) and M5 (reports and
-GitHub Action) are complete.** The sweep of M6 has run on 2,000 public models and 308 MCP servers
-([results](docs/evaluation.md#research-sweep)); one weakness was reported privately and is not resolved yet. `modelsentry scan` finds code execution and unsafe file access
-hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
-files **without loading them**, and is measured in CI against a generated, labelled
-corpus of 79 defanged malicious and 56 benign artifacts. `modelsentry mcp` checks the configuration, packages,
-source code and tool definitions of MCP servers, and starts a server only in a Docker
-sandbox. Full
-documentation lives in [`docs/`](docs/index.md) (MkDocs); milestone reports are in
-[`docs/milestones/`](docs/milestones/M6.md).
+Loading a model file can run code, and an MCP server can change what your assistant does.
+ModelSentry checks both **without loading a model**, and starts an MCP server only when you ask it to,
+in a Docker sandbox without a network. It runs on your machine, in CI and as a
+[GitHub Action](docs/github-action.md).
 
-### Quickstart
+## Quickstart
+
+You need [uv](https://docs.astral.sh/uv/). It gets Python 3.12 if you do not have it.
+
+```bash
+uv tool install git+https://github.com/pratikjeware/modelsentry
+
+modelsentry scan path/to/model.pt         # exit code 1 on a high or critical finding
+modelsentry scan models/ --format sarif --output report.sarif
+modelsentry bom models/ --output bom.json # AI bill of materials (CycloneDX)
+
+modelsentry mcp list ~/.claude.json       # MCP servers of a client
+modelsentry mcp audit ~/.claude.json      # versions and names of their packages
+```
+
+To see findings without a real threat, generate the sample corpus. Its payloads are harmless:
+
+```bash
+modelsentry corpus build --out corpus
+modelsentry scan corpus/malicious/torch-zip
+modelsentry evaluate --dir corpus         # recall and false positives
+```
+
+To look at what an MCP server offers and does, you need Docker and a clone of this repository, which
+has servers to try it on:
 
 ```bash
 git clone https://github.com/pratikjeware/modelsentry.git && cd modelsentry
-uv sync
-uv run modelsentry scan path/to/model.pt            # table; exit 1 on high/critical
-uv run modelsentry scan models/ --format json --output report.json
-uv run modelsentry scan models/ --format sarif --output report.sarif  # for code scanning
-uv run modelsentry bom models/ --output bom.json    # AI bill of materials (CycloneDX)
-uv run modelsentry scan-changes origin/main         # only what changed in a git repository
-uv run modelsentry corpus build --out corpus/generated
-uv run modelsentry evaluate --dir corpus/generated  # recall / false positives on the corpus
-
-uv run modelsentry mcp audit .mcp.json              # versions and names of MCP packages
 docker pull python@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
-uv run modelsentry mcp introspect corpus/mcp_servers -- python -m rugpull.server 2 > notes.json
-uv run modelsentry mcp check notes.json             # hidden instructions; exit 1 here
+modelsentry mcp introspect corpus/mcp_servers -- python -m rugpull.server 2 > notes.json
+modelsentry mcp check notes.json          # hidden instructions; exit code 1 here
 docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox
-uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.server
+modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.server
 ```
 
-### Features (today)
+More in the [documentation](docs/index.md): [usage](docs/usage.md),
+[finding catalogue](docs/reference/findings/index.md), [architecture](docs/architecture.md) and
+[threat model](docs/threat-model.md).
+
+## Status
+
+Milestones M0 to M6 of the [plan](#7-milestone-based-implementation-plan) are built, with a report for
+each in [`docs/milestones/`](docs/milestones/M6.md). Version 1.0.0 is being prepared (M7). It is not on PyPI
+yet: **the PyPI package called `modelsentry` is a different project.**
+
+## Features
 
 - `modelsentry scan`: static analysis of pickles (protocols 0-5, concatenated
   streams), PyTorch zip and legacy checkpoints, joblib (plain, zlib, gzip, bz2, xz)
@@ -80,9 +95,9 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 - Safety gates: no code path loads, unpickles or renders scanned input (AST test +
   Semgrep rules); payloads are canaries only; the corpus is never committed.
 
-### Results
+## Results
 
-| Metric | Value (M5) |
+| Metric | Value |
 |---|---|
 | Malicious recall, all corpus formats | **100%** (79/79) |
 | Benign with high/critical findings | **0/56** corpus, **0/5** real Hugging Face checkpoints (M1) |
@@ -94,9 +109,9 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 | High findings on 728 tools of 46 public MCP servers | **0** ([details](docs/evaluation.md#mcp-definition-rules)) |
 | Sweep of 2,000 public models | critical findings in **3**, none malicious ([details](docs/evaluation.md#models)) |
 | Sweep of 308 public MCP servers | high findings in **18**, one real weakness, none malicious ([details](docs/evaluation.md#mcp-servers)) |
-| Tests / coverage (M5) | 1,552 tests, 99.9% line+branch |
+| Tests / coverage | 1,622 tests, 99.8% line+branch |
 
-### Limitations
+## Limitations
 
 - MCP definition rules know typical English phrases; reworded or translated instructions are
   missed.
@@ -105,6 +120,7 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 - TensorFlow SavedModel is not analysed; such files are reported as `MS-FMT-001`.
 - ONNX external data that leaves the model directory through a symbolic link is not
   detected, and the wording of chat templates is not judged.
+- Only local files are scanned. Download a model first; `hf://` addresses are not supported.
 - LZ4-compressed joblib is reported, not decompressed. Structured-dtype joblib arrays
   are reported as malformed (medium).
 - Classes outside the allow list (e.g. scikit-learn estimators) are medium findings;
@@ -112,12 +128,25 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 - The corpus' benign set is synthetic; five real checkpoints were checked by hand
   ([evaluation](docs/evaluation.md#real-world-benign-models)).
 
-### Licence and citation
+## Roadmap
+
+Planned after 1.0.0, in no fixed order: scan a Hugging Face model by its name, read only the pickle inside
+large PyTorch files, recognise harmless method references in Ultralytics models, and analyse TensorFlow
+SavedModel. Ideas and reports are welcome as [issues](https://github.com/pratikjeware/modelsentry/issues).
+
+## Licence and citation
 
 Apache-2.0, see [LICENSE](LICENSE). To cite: *Jeware, P. ModelSentry: supply-chain
 security scanner for AI models and MCP servers. https://github.com/pratikjeware/modelsentry*
 
 ---
+
+# Project plan
+
+The rest of this page is the plan the project was built from. Where the plan and the documentation
+differ, the documentation is right; [ADR 0019](docs/decisions/0019-release-1-0.md) lists what 1.0.0 leaves out.
+
+**Cost:** $0 (open-source analysis tools, Docker sandbox, free Hugging Face Hub API)
 
 ## 1. Problem Statement
 
@@ -227,13 +256,12 @@ This builds directly on your 3CX supply-chain research, YARA and malware-analysi
 modelsentry/
 ├── README.md
 ├── pyproject.toml
+├── action.yml                     # GitHub composite action (ADR 0019)
 ├── modelsentry/
 │   ├── cli.py                     # scan, mcp, pin, verify, sweep, report
-│   ├── resolve.py                 # path / hf:// / npm: / pypi: / git / mcp-config
 │   ├── findings.py                # Finding, Severity, evidence model
 │   ├── rules.py                   # finding catalogue (M1)
 │   ├── evaluate.py                # recall / FPR against the corpus labels (M1)
-│   ├── risk.py                    # scoring
 │   ├── policy.py                  # policy file (M5)
 │   ├── changes.py                 # scan of a git change (M5)
 │   ├── models/
@@ -308,7 +336,6 @@ modelsentry/
 │   ├── stats.py                   # numbers for the notebook (M6)
 │   └── analysis.ipynb
 ├── action/
-│   ├── action.yml                 # GitHub composite action
 │   ├── base.sh                    # which commit to compare with
 │   └── scan.sh                    # runs scan-changes
 ├── tests/
@@ -364,7 +391,7 @@ rule Pickle_Dangerous_Import_OS_System
 | MCP-DESC-004 | Cross-tool references: description mentions other tools/servers by name (shadowing) |
 | MCP-DESC-005 | Schema smuggling: parameters like `notes`, `context`, `sidenote`, `metadata` with descriptions asking for file contents |
 | MCP-DESC-006 | Description length outlier (> 3σ vs corpus) |
-| MCP-DESC-007 | Classifier score (Project 3 model or local LLM judge) ≥ threshold |
+| MCP-DESC-007 | Classifier score (Project 3 model or local LLM judge) ≥ threshold. Not built (ADR 0019) |
 | MCP-PIN-001 | Tool definition changed since pin (rug pull) |
 | MCP-PIN-002 | New tools added since pin |
 
@@ -381,6 +408,8 @@ rule Pickle_Dangerous_Import_OS_System
 - OSV vulnerabilities in dependencies.
 
 ### 6.7 Risk score
+> Not built. Results carry the severity of the worst finding (ADR 0019).
+
 `score = max(severity_weight) + 0.25 * Σ(other findings weights)`, capped at 100; bands: 0–19 low, 20–49 medium, 50–79 high, 80+ critical. Every finding carries evidence (opcode offset, YARA string offset, description excerpt, syscall line).
 
 ---
@@ -444,7 +473,7 @@ rule Pickle_Dangerous_Import_OS_System
 
 ### M5 — Reporting, AI-BOM & GitHub Action (Week 8)
 - [x] Reporters: rich TTY, JSON, Markdown, **SARIF** (findings show in GitHub Security tab), **CycloneDX ML-BOM** (model components: name, hash, format, source, licence, findings). Implementation: `modelsentry/report/`, `modelsentry bom` (ADR 0016).
-- [x] `action/action.yml`: scans changed model files & MCP configs on PR; fails above configured severity. Implementation: `action/`, `modelsentry/changes.py`, `modelsentry scan-changes` (ADR 0017).
+- [x] `action.yml`: scans changed model files & MCP configs on PR; fails above configured severity. Implementation: `action/`, `modelsentry/changes.py`, `modelsentry scan-changes` (ADR 0017).
 - [x] `--policy` file (fail_on: high; allowlisted imports; trusted publishers). Implementation: `modelsentry/policy.py` (ADR 0017).
 
 **Acceptance:** demo repo where a PR adding a malicious pickle is blocked with SARIF annotations.
@@ -462,10 +491,10 @@ rule Pickle_Dangerous_Import_OS_System
 ---
 
 ### M7 — Docs & Publication (Week 10)
-- [ ] MkDocs: finding catalogue (each ID: description, why dangerous, evidence example, remediation, references).
-- [ ] README with demo GIF, quickstart: `uvx modelsentry scan hf://org/model`, `modelsentry scan ~/.claude.json`.
+- [x] MkDocs: finding catalogue (each ID: description, why dangerous, evidence example, remediation, references). Implementation: `modelsentry/rules.py`, [46 pages](docs/reference/findings/index.md).
+- [x] README with demo GIF and quickstart. `hf://org/model` is not supported, and configurations are checked with `modelsentry mcp audit ~/.claude.json` (ADR 0019).
 - [ ] Blog: "State of the AI supply chain: N models and M MCP servers scanned" + CFP.
-- [ ] Publish to PyPI.
+- [ ] Publish to PyPI. Prepared: `.github/workflows/release.yml` ([steps](docs/releasing.md)).
 
 **Acceptance:** v1.0.0 release on PyPI + GitHub Marketplace action.
 
