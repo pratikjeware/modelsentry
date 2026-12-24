@@ -1,0 +1,18 @@
+# Image of `modelsentry mcp monitor`: Python, Node.js and strace (ADR 0015).
+# Build without a context: docker build --tag modelsentry-sandbox - < Dockerfile.sandbox
+
+FROM python:3.12-trixie@sha256:6a5147c10864953ec4f0bfb231392018cf6eef451f6226a1355f8009864d4a31 AS strace
+ADD --checksum=sha256:81743ecf2a5b44186b2f5038afdc8beda7e5c70aed15b4fbfbcc6e9ece24490f \
+    https://github.com/strace/strace/releases/download/v7.1/strace-7.1.tar.xz /src/
+WORKDIR /src
+RUN tar -xJf strace-7.1.tar.xz --strip-components=1 \
+    && ./configure --disable-mpers --without-libunwind --without-libdw \
+    && make -j"$(nproc)" \
+    && strip src/strace
+
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
+
+FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+COPY --from=strace /src/src/strace /usr/local/bin/strace
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+USER 10001:10001

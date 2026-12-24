@@ -34,7 +34,11 @@ HARDENING = (
 
 @contextmanager
 def sandboxed(
-    source: Path, command: Sequence[str], image: str, runner: Runner = run_process
+    source: Path,
+    command: Sequence[str],
+    image: str,
+    runner: Runner = run_process,
+    options: Sequence[str] = ("--env=HOME=/tmp",),
 ) -> Iterator[list[str]]:
     """Prepare a container for one server and remove it afterwards.
 
@@ -43,6 +47,7 @@ def sandboxed(
         command: Command that starts the server, run in ``/server``.
         image: Docker image with the runtime. It must be present: it is never pulled here.
         runner: Process runner (injected for tests).
+        options: Further options of ``docker run``, at least the home directory.
 
     Yields:
         The command line that runs the server and connects its stdin and stdout.
@@ -53,19 +58,21 @@ def sandboxed(
     _docker(runner, "image", "inspect", "--format={{.Id}}", "--", image)
     name = f"modelsentry-{uuid.uuid4().hex}"
     try:
-        yield _run_command(source, command, image, name)
+        yield _run_command(source, command, image, [f"--name={name}", *options])
     finally:
         # Ending the docker client does not end a container that ignores its closed stdin.
         _docker(runner, "rm", "--force", name)
 
 
-def _run_command(source: Path, command: Sequence[str], image: str, name: str) -> list[str]:
+def _run_command(
+    source: Path, command: Sequence[str], image: str, options: Sequence[str]
+) -> list[str]:
     # The value of --mount is CSV, so the path is quoted.
     path = str(source.resolve()).replace('"', '""')
     return [
-        *("docker", "run", "--rm", "--interactive", "--pull=never", f"--name={name}"),
+        *("docker", "run", "--rm", "--interactive", "--pull=never"),
         *HARDENING,
-        "--env=HOME=/tmp",
+        *options,
         f'--mount=type=bind,"source={path}",target=/server,readonly',
         "--workdir=/server",
         f"--entrypoint={command[0]}",

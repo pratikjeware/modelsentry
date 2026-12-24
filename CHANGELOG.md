@@ -23,6 +23,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M4: `modelsentry mcp monitor` runs a server in the sandbox under `strace`, calls its tools with
+  made-up arguments and reports secrets it opens, connections it attempts, shells it starts and
+  files it writes (`MCP-BEH-001`..`004`, ADR 0015). New image `Dockerfile.sandbox`, new test
+  server `theft_on_call`, and the milestone report.
 - M4: `modelsentry mcp pin` remembers what a server offers, and `modelsentry mcp verify` reports
   what it changed or added since then (`MCP-PIN-001`, `MCP-PIN-002`, ADR 0014).
 - M3: MCP test servers with planted behaviour in `corpus/mcp_servers/`, checked in CI, and

@@ -17,7 +17,7 @@ def test_rule_ids_are_unique_and_well_formed() -> None:
         prefix, family, number = rule.rule_id.split("-")
         families = {
             "MS": {"PKL", "KER", "TPL", "ONNX", "ST", "YAR", "FMT", "SCAN"},
-            "MCP": {"DESC", "PKG", "SRC", "PIN"},
+            "MCP": {"DESC", "PKG", "SRC", "PIN", "BEH"},
         }
         assert family in families[prefix]
         assert number.isdigit()

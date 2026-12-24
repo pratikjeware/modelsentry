@@ -28,7 +28,7 @@ Run the full set locally before pushing; CI (`.github/workflows/ci.yml`) runs th
 | Tests + coverage (>= 85%, branch) | `uv run pytest --cov=modelsentry --cov-branch --cov-fail-under=85` |
 | Bandit (medium+) | `uv run bandit -c pyproject.toml -r modelsentry -ll` |
 | Semgrep project rules | `uvx semgrep==1.188.0 --test rules/semgrep` and `uvx semgrep==1.188.0 scan --error --config rules/semgrep/forbidden-loaders.yaml modelsentry` |
-| Sandbox tests (need Docker) | `docker pull` the image named in `modelsentry/config.py`, then `uv run pytest -m docker` |
+| Sandbox tests (need Docker) | `docker pull` the image named in `modelsentry/config.py`, `docker build --tag modelsentry-sandbox - < modelsentry/mcp/Dockerfile.sandbox`, then `uv run pytest -m docker` |
 | Semgrep rules for MCP servers | `uvx semgrep==1.188.0 --test --config modelsentry/mcp/semgrep tests/semgrep` |
 | Semgrep `p/python` (high) | `uvx semgrep==1.188.0 scan --error --severity ERROR --config p/python modelsentry` |
 | Dependency audit | `uv export --all-groups --no-emit-project --format requirements-txt > /tmp/req.txt && uv run pip-audit --strict --disable-pip -r /tmp/req.txt` |

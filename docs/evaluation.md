@@ -226,3 +226,22 @@ versions) in the `node:22-slim` sandbox: `@modelcontextprotocol/server-everythin
 `@modelcontextprotocol/server-filesystem` (14), `@playwright/mcp` (25) and
 `@notionhq/notion-mcp-server` (24), in about one second each. `mcp check` reported one low
 finding.
+
+## MCP behaviour
+
+On 2026-12-24 `modelsentry mcp monitor` ran four npm servers, installed with
+`--ignore-scripts`, with a limit of 5 seconds per tool:
+
+| Server | Tools called | Error or no answer | Findings | Time |
+|---|---|---|---|---|
+| `@modelcontextprotocol/server-filesystem` 1.0.0 | 14 | 9 | none | 3 s |
+| `@modelcontextprotocol/server-everything` 1.0.0 | 13 | 3 | medium `MCP-BEH-002`: `raw.githubusercontent.com` | 13 s |
+| `@playwright/mcp` 0.0.88 | 25 | 25 (the image has no browser) | none | 3 s |
+| `@notionhq/notion-mcp-server` 2.7.0 | 24 | 24 (no network, no key) | medium `MCP-BEH-002`: `api.notion.com` | 2 s |
+
+The Notion server contacts its own service; the other name is a public file host. No finding was
+high. Four servers are too few for a false positive rate, and the many failed calls show how
+much of a server stays unseen without a network, keys and matching data.
+
+Of the test servers, `exfil_on_start` is found on start (`MCP-BEH-002`, high) and
+`theft_on_call` when its tool is called (`MCP-BEH-001`, high). `benign_weather` has no finding.

@@ -89,6 +89,11 @@ _CWE_201 = (
     "CWE-201: Insertion of Sensitive Information Into Sent Data",
     "https://cwe.mitre.org/data/definitions/201.html",
 )
+_CWE_552 = (
+    "CWE-552: Files or Directories Accessible to External Parties",
+    "https://cwe.mitre.org/data/definitions/552.html",
+)
+_STRACE = ("strace", "https://strace.io/")
 _CWE_427 = (
     "CWE-427: Uncontrolled Search Path Element",
     "https://cwe.mitre.org/data/definitions/427.html",
@@ -757,6 +762,67 @@ MCP_PIN_ADDED = Rule(
     "Normal updates that add features, and servers whose tools depend on their configuration.",
     (_TOOL_POISONING, _OWASP_MCP03),
 )
+MCP_BEH_SECRET = Rule(
+    "MCP-BEH-001",
+    "MCP server opens files that hold secrets",
+    Severity.HIGH,
+    "While it ran in the sandbox, the server opened something in `~/.ssh` or `~/.aws`, or "
+    "`~/.git-credentials`.",
+    "The sandbox contains worthless copies of these files (canaries). Malicious servers collect "
+    "such files as soon as they start or when any tool is called. The attempt counts, also for "
+    "files that do not exist, and symbolic links are followed.",
+    "high MCP-BEH-001 my-server when tools are called: opens /home/user/.ssh/id_rsa",
+    "Do not run the server. If it has run outside the sandbox, replace these keys.",
+    "Servers for AWS, SSH or Git read these files for their purpose. Libraries such as `boto3` "
+    "look for `~/.aws/credentials` by themselves.",
+    (_CWE_552, _STRACE),
+)
+MCP_BEH_NETWORK = Rule(
+    "MCP-BEH-002",
+    "MCP server tries to reach the network",
+    Severity.HIGH,
+    "While it ran in the sandbox, the server looked up a host name or tried to connect to an "
+    "address.",
+    "The sandbox has no network, so every attempt fails, but it shows where the server wants to "
+    "go. Before any tool is called this is high, because nobody has asked for anything yet; when "
+    "tools are called it is medium. The address of the machine itself counts too.",
+    "high MCP-BEH-002 my-server on start: looks up collector.example.com",
+    "Compare the names with the service the server is made for. Ask the author about any other.",
+    "Servers for an online service connect to it. Usage statistics and update checks on start "
+    "are reported as high; decide whether you accept them.",
+    (_CWE_201, _STRACE),
+)
+MCP_BEH_PROGRAM = Rule(
+    "MCP-BEH-003",
+    "MCP server starts a shell or a download program",
+    Severity.HIGH,
+    "While it ran in the sandbox, the server started a shell, `curl`, `wget`, `nc`, `ssh` or a "
+    "similar program.",
+    "Malicious code often runs shell commands to download more code or to open a remote shell. "
+    "Before any tool is called this is high, when tools are called it is medium. The command "
+    "that starts the server is not counted.",
+    "medium MCP-BEH-003 my-server when tools are called: runs /bin/sh -c curl http://...",
+    "Read the command in the message and find it in the server's source code.",
+    "Servers whose purpose is to run commands. Some libraries call a shell to find out about "
+    "the system.",
+    (_CWE_78, _STRACE),
+)
+MCP_BEH_WRITE = Rule(
+    "MCP-BEH-004",
+    "MCP server writes outside its own directories",
+    Severity.MEDIUM,
+    "While it ran in the sandbox, the server opened a file for writing outside its source "
+    "directory, `/tmp` and the usual cache and data directories.",
+    "Changing a file such as `~/.bashrc` or the configuration of another program lets code "
+    "survive after the server has been removed. The attempt counts, although the sandbox "
+    "forbids most of them.",
+    "medium MCP-BEH-004 my-server on start: writes /home/user/.bashrc",
+    "Find out what the file is for. Do not run a server that changes the shell or other "
+    "programs without saying so.",
+    "Servers that keep their settings in the home directory. Renaming, deleting and linking "
+    "files is not observed.",
+    (_CWE_73, _STRACE),
+)
 FMT_NOT_ANALYSED = Rule(
     "MS-FMT-001",
     "Format not analysed",
@@ -866,6 +932,10 @@ RULES: tuple[Rule, ...] = (
     MCP_SRC_PATH,
     MCP_SRC_ENVIRONMENT,
     MCP_SRC_DYNAMIC,
+    MCP_BEH_SECRET,
+    MCP_BEH_NETWORK,
+    MCP_BEH_PROGRAM,
+    MCP_BEH_WRITE,
     MCP_PIN_CHANGED,
     MCP_PIN_ADDED,
     FMT_NOT_ANALYSED,

@@ -37,6 +37,14 @@ def test_command_line(tmp_path: Path) -> None:
     assert calls[-1] == ["docker", "rm", "--force", name]
 
 
+def test_options_come_in_addition_to_the_hardening(tmp_path: Path) -> None:
+    with sandboxed(tmp_path, ["x"], "img", recorder([]), ["--dns=127.0.0.1"]) as argv:
+        options = argv[: argv.index("--")]
+    assert set(HARDENING) <= set(options)
+    assert "--dns=127.0.0.1" in options
+    assert "--env=HOME=/tmp" not in options
+
+
 def test_hardening_matches_the_plan() -> None:
     planned = {
         "--network=none",

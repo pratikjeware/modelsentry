@@ -7,7 +7,7 @@
 | Python | 3.12 (`>=3.12,<3.13`) | `uv` can install it for you. |
 | [uv](https://docs.astral.sh/uv/) | 0.11.x | Manages the virtualenv and the locked dependencies (`uv.lock`). |
 | git | any recent | |
-| Docker | 29.x | Only for `modelsentry mcp introspect`. Start the Docker service before using it. |
+| Docker | 29.x | Only for `modelsentry mcp introspect` and `mcp monitor`. Start the Docker service before using it. |
 
 ## Install from source
 

@@ -7,9 +7,9 @@ result. Exit codes:
 * ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
   an MCP configuration;
 * ``mcp introspect`` and ``mcp pin``: 0 success, 2 failure or usage error;
-* ``scan``, ``mcp audit``, ``mcp check``, ``mcp source``, ``mcp verify``, ``evaluate`` and
-  ``crosscheck``:
-  0 clean / gate passed, 1 findings at or above ``--fail-on`` / gate failed, 2 usage or
+* ``scan``, ``mcp audit``, ``mcp check``, ``mcp source``, ``mcp monitor``, ``mcp verify``,
+  ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or above
+  ``--fail-on`` / gate failed / something was not checked, 2 usage or
   configuration error (for example an invalid policy file).
 """
 
@@ -42,6 +42,7 @@ from modelsentry.log import configure_logging
 from modelsentry.mcp.config_parse import McpConfig, load_config
 from modelsentry.mcp.definitions import ServerDefinitions, load_capture
 from modelsentry.mcp.introspect import introspect
+from modelsentry.mcp.monitor import Limits, monitor
 from modelsentry.mcp.package_rules import Lookups, audit_config
 from modelsentry.mcp.pins import PinStore, compare
 from modelsentry.mcp.registry import TIMEOUT_SECONDS, HttpRegistry
@@ -96,6 +97,10 @@ class OutputFormat(StrEnum):
 _Configs = Annotated[
     list[Path], typer.Argument(exists=True, dir_okay=False, help="Client configuration files.")
 ]
+_Source = Annotated[
+    Path, typer.Argument(exists=True, file_okay=False, help="Source code of the server.")
+]
+_Command = Annotated[list[str], typer.Argument(help="Command that starts the server, after `--`.")]
 _Captures = Annotated[
     list[Path],
     typer.Argument(exists=True, dir_okay=False, help="JSON files with server definitions."),
@@ -406,12 +411,8 @@ def mcp_check(
 @mcp_app.command("introspect")
 def mcp_introspect(
     ctx: typer.Context,
-    source: Annotated[
-        Path, typer.Argument(exists=True, file_okay=False, help="Source code of the server.")
-    ],
-    command: Annotated[
-        list[str], typer.Argument(help="Command that starts the server, after `--`.")
-    ],
+    source: _Source,
+    command: _Command,
     name: Annotated[
         str | None, typer.Option("--name", help="Server name; default: the directory's name.")
     ] = None,
@@ -434,6 +435,45 @@ def mcp_introspect(
     except ModelSentryError as exc:
         _fail(exc, _CONFIG_ERROR)
     typer.echo(json.dumps({"servers": [server]}, indent=2))
+
+
+@mcp_app.command("monitor")
+def mcp_monitor(
+    ctx: typer.Context,
+    source: _Source,
+    command: _Command,
+    output_format: _Format = OutputFormat.TABLE,
+    fail_on: _FailOn = Severity.HIGH,
+) -> None:
+    """Run an MCP server in a sandbox, call its tools and report what it does.
+
+    The server gets the same sandbox as in `mcp introspect`, with worthless copies of secret
+    files as bait. Every tool is called once with made-up arguments. Reported are secrets it
+    opens, connections it attempts, shells it starts and files it writes. Needs the image of
+    Dockerfile.sandbox (see the documentation) or MODELSENTRY_MONITOR_IMAGE.
+
+    Usage example: modelsentry mcp monitor ./my-server -- python server.py
+    """
+    settings = _settings(ctx)
+    limits = Limits(tool=settings.tool_timeout, run=settings.monitor_timeout)
+    try:
+        seen = monitor(source, command, settings.monitor_image, limits)
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    logger.info("called %d tool(s)", seen.called)
+    if seen.refused:
+        names = shorten(", ".join(seen.refused))
+        logger.warning("%d tool(s) gave an error or no answer: %s", len(seen.refused), names)
+    for problem in seen.problems:
+        logger.error("%s", problem)
+    _report(
+        [ScanResult(str(source), "mcp-behaviour", tuple(seen.findings))],
+        output_format,
+        None,
+        fail_on,
+    )
+    if seen.problems:
+        raise typer.Exit(code=1)
 
 
 @mcp_app.command("pin")

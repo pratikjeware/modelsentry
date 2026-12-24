@@ -20,3 +20,4 @@ new ADR that supersedes the old one.
 | [0012](0012-mcp-source-rules.md) | Searching MCP server source code with Semgrep | Accepted |
 | [0013](0013-sandboxed-introspection.md) | Asking MCP servers in a Docker sandbox | Accepted |
 | [0014](0014-pinned-definitions.md) | Pinning what a server offers | Accepted |
+| [0015](0015-behaviour-monitoring.md) | Watching what a running server does | Accepted |
