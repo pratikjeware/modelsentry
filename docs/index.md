@@ -17,6 +17,7 @@ the 56 benign ones has a high or critical finding. It has also scanned
 
 ## Where to start
 
+- [State of the AI supply chain](blog/state-of-the-ai-supply-chain.md): what we found in 2,000 models and 308 MCP servers.
 - [Installation](installation.md): prerequisites and setup on macOS and Linux.
 - [Usage](usage.md): every command with examples and expected output.
 - [GitHub Action](github-action.md): check pull requests.

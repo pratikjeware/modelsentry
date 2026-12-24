@@ -106,6 +106,8 @@ nav:
           - "MS-FMT-003": reference/findings/MS-FMT-003.md
           - "MS-SCAN-001": reference/findings/MS-SCAN-001.md
           - "MS-SCAN-002": reference/findings/MS-SCAN-002.md
+  - Blog:
+      - "State of the AI supply chain": blog/state-of-the-ai-supply-chain.md
   - Development: development.md
   - Releasing: releasing.md
   - Decisions:

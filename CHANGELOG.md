@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - M7: the milestone report.
+- M7: [blog post](docs/blog/state-of-the-ai-supply-chain.md) about the research sweep.
 
 ## [1.0.0] - 2026-12-24
 
