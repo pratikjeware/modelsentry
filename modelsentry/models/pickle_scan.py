@@ -599,13 +599,18 @@ class StreamOutcome:
         findings: Findings for the stream (including nested pickles).
         reached_stop: The ``STOP`` opcode was reached (the stream is complete).
         looks_like_pickle: The stream reached ``STOP`` or imported a global whose
-            module is a valid dotted identifier; used to decide whether a file of
+            module and name are valid dotted identifiers; used to decide whether a file of
             unknown format is a protocol 0/1 pickle.
     """
 
     findings: tuple[Finding, ...]
     reached_stop: bool
     looks_like_pickle: bool
+
+
+def _is_importable(record: _Import) -> bool:
+    """Whether module and name are dotted identifiers, unlike the words of a text file."""
+    return all(part.isidentifier() for part in f"{record.module}.{record.name}".split("."))
 
 
 def scan_stream(reader: BoundedReader, ctx: StreamContext) -> StreamOutcome:
@@ -630,7 +635,7 @@ def scan_stream(reader: BoundedReader, ctx: StreamContext) -> StreamOutcome:
     except StreamReadError as exc:
         machine.findings.append(ctx.finding(FMT_MALFORMED_CONTAINER, str(exc), reader.tell()))
     findings = machine.import_findings() + machine.findings
-    plausible = any(all(p.isidentifier() for p in r.module.split(".")) for r in machine.imports)
+    plausible = any(_is_importable(record) for record in machine.imports)
     return StreamOutcome(tuple(findings), machine.reached_stop, machine.reached_stop or plausible)
 
 

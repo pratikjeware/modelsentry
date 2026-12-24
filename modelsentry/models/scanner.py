@@ -44,7 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, BinaryIO, cast
 
-from modelsentry.findings import Finding, ScanResult
+from modelsentry.findings import Finding, ScanResult, Severity
 from modelsentry.models.errors import LimitExceededError, StreamReadError
 from modelsentry.models.gguf_scan import scan_gguf
 from modelsentry.models.keras_scan import MAX_CONFIG_BYTES, scan_hdf5, scan_keras_config
@@ -69,6 +69,10 @@ _NPY_SUFFIX = ".npy"
 _HDF5_SUFFIXES = (".h5", ".hdf5")
 _KERAS_CONFIG = "config.json"
 _MAX_COMPRESSED_HDF5 = 256 * 1024 * 1024
+# https://github.com/git-lfs/git-lfs/blob/main/docs/spec.md: a pointer starts with its version
+# and is smaller than 1024 bytes.
+_LFS_POINTER = b"version https://git-lfs.github.com/spec/"
+_LFS_MAX_POINTER = 1024
 _FIRST_USER_BLOCK = 512
 _NPY_MAGIC = b"\x93NUMPY"
 _NPY_PREFIX = 8  # magic (6 bytes) + major + minor version
@@ -170,7 +174,13 @@ class _FileScan:
 
     def run(self) -> tuple[str, _Findings]:
         """Detect the format and return its label and the findings."""
-        kind = sniff(self.handle.read(SNIFF_BYTES))
+        head = self.handle.read(SNIFF_BYTES)
+        if head.startswith(_LFS_POINTER) and self._size() < _LFS_MAX_POINTER:
+            message = "Git LFS pointer: the file itself was not downloaded (git lfs pull)"
+            return "git-lfs-pointer", [
+                self.ctx.finding(SCAN_UNREADABLE, message, severity=Severity.HIGH)
+            ]
+        kind = sniff(head)
         if kind is Kind.ZIP:
             return self._zip()
         if kind is Kind.TAR:

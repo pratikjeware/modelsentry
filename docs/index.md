@@ -5,7 +5,7 @@ find code execution hidden in model files (pickle, PyTorch, joblib, NumPy, Keras
 GGUF chat templates, ONNX) and poisoned tool descriptions, shadowing and rug pulls in MCP
 servers. It never loads or runs a model file, and starts an MCP server only in a sandbox.
 
-!!! info "Project status: milestone M4 complete"
+!!! info "Project status: milestone M5 complete"
     M0 delivered the foundations: the project scaffold, every CI quality gate and a
     **safe, labelled sample corpus**, now 79 malicious (defanged) and 56 benign
     artifacts. M1 added the **pickle scanner** (`modelsentry scan`) for raw pickles,
@@ -13,12 +13,14 @@ servers. It never loads or runs a model file, and starts an MCP server only in a
     analysis and **YARA rules**: all 79 malicious samples are detected, with no high or
     critical finding on any benign one. M3 adds **MCP servers**: their
     configuration, packages, source code and tool definitions. M4 adds what they do when they run and what they change
-    after you approved them; see the [roadmap](https://github.com/pratikjeware/modelsentry#7-milestone-based-implementation-plan).
+    after you approved them. M5 adds reports for other tools and the
+    [GitHub Action](github-action.md); see the [roadmap](https://github.com/pratikjeware/modelsentry#7-milestone-based-implementation-plan).
 
 ## Where to start
 
 - [Installation](installation.md): prerequisites and setup on macOS and Linux.
 - [Usage](usage.md): every command with examples and expected output.
+- [GitHub Action](github-action.md): check pull requests.
 - [Architecture](architecture.md) and [Threat model](threat-model.md): how the tool is
   built and what it defends against.
 - [Evaluation](evaluation.md): how the corpus is labelled and how to reproduce every number.

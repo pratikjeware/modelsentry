@@ -99,6 +99,10 @@ max-statements = 50
 # The cross-check wrapper's purpose is to run external scanners: argv lists only,
 # never a shell, command prefixes from typed settings (ADR 0005).
 "modelsentry/models/external.py" = ["S603"]
+# Every parameter of a command function is one of its command-line options.
+"modelsentry/cli.py" = ["PLR0913", "PLR0917"]
+# Run git with fixed arguments in temporary directories.
+"tests/test_{changes,action}.py" = ["S101", "D103", "PLR2004", "S603", "S607"]
 # "/tmp" is the private directory inside the sandbox container, not on this machine (ADR 0015).
 "modelsentry/mcp/{behaviour,tool_arguments}.py" = ["S108"]
 "tests/test_mcp_{behaviour,tool_arguments}.py" = ["S101", "D103", "PLR2004", "S108"]

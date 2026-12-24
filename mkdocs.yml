@@ -47,6 +47,7 @@ nav:
   - Getting started:
       - Installation: installation.md
       - Usage: usage.md
+      - GitHub Action: github-action.md
       - Configuration: configuration.md
   - Design:
       - Architecture: architecture.md
@@ -123,9 +124,11 @@ nav:
       - "0014 Pinned definitions": decisions/0014-pinned-definitions.md
       - "0015 Watching running servers": decisions/0015-behaviour-monitoring.md
       - "0016 SARIF and CycloneDX reports": decisions/0016-report-formats.md
+      - "0017 Policy file and GitHub Action": decisions/0017-policy-and-github-action.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md
       - "M2: Other formats and YARA": milestones/M2.md
       - "M3: MCP servers": milestones/M3.md
       - "M4: Behaviour and pinning": milestones/M4.md
+      - "M5: Reports and GitHub Action": milestones/M5.md

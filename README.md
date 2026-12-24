@@ -11,14 +11,15 @@
 ## Status
 
 **Milestones M0 (safe corpus and CI), M1 (pickle scanner), M2 (other model formats and YARA),
-M3 (MCP servers: static checks and introspection) and M4 (behaviour and pinning) are complete.** `modelsentry scan` finds code execution and unsafe file access
+M3 (MCP servers: static checks and introspection), M4 (behaviour and pinning) and M5 (reports and
+GitHub Action) are complete.** `modelsentry scan` finds code execution and unsafe file access
 hidden in pickles, PyTorch checkpoints, joblib, NumPy, Keras, GGUF, ONNX and safetensors
 files **without loading them**, and is measured in CI against a generated, labelled
 corpus of 79 defanged malicious and 56 benign artifacts. `modelsentry mcp` checks the configuration, packages,
 source code and tool definitions of MCP servers, and starts a server only in a Docker
 sandbox. Full
 documentation lives in [`docs/`](docs/index.md) (MkDocs); milestone reports are in
-[`docs/milestones/`](docs/milestones/M4.md).
+[`docs/milestones/`](docs/milestones/M5.md).
 
 ### Quickstart
 
@@ -29,6 +30,7 @@ uv run modelsentry scan path/to/model.pt            # table; exit 1 on high/crit
 uv run modelsentry scan models/ --format json --output report.json
 uv run modelsentry scan models/ --format sarif --output report.sarif  # for code scanning
 uv run modelsentry bom models/ --output bom.json    # AI bill of materials (CycloneDX)
+uv run modelsentry scan-changes origin/main         # only what changed in a git repository
 uv run modelsentry corpus build --out corpus/generated
 uv run modelsentry evaluate --dir corpus/generated  # recall / false positives on the corpus
 
@@ -54,7 +56,7 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 - GGUF chat templates: template injection found on the Jinja syntax tree, including names
   assembled from pieces. Templates are never rendered.
 - Six built-in YARA rules as a second opinion on every scanned stream.
-- YAML allow/deny policy (`--policy`) with deny-wins matching across Python 2
+- YAML allow/deny lists for imports with deny-wins matching across Python 2
   aliases and dotted-name traversal; unknown imports are medium findings.
 - [Finding catalogue](docs/reference/findings/index.md) (`MS-PKL-*`, `MS-KER-*`,
   `MS-TPL-*`, `MS-ONNX-*`, `MS-ST-*`, `MS-YAR-*`, `MS-FMT-*`, `MS-SCAN-*`, `MCP-*`), resource limits that fail closed, `modelsentry rules list | docs`.
@@ -65,6 +67,10 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
   does when its tools are called (`monitor`), and changes after you approved it (`pin`, `verify`).
 - Reports as table, JSON, Markdown or SARIF 2.1.0, and `modelsentry bom`: a CycloneDX 1.6 bill of
   materials with the hash, format, declared licence and findings of every model.
+- [GitHub Action](docs/github-action.md) and `modelsentry scan-changes`: check the models and MCP
+  configurations that a pull request changes, with findings in code scanning.
+- [Policy file](docs/configuration.md#policy-file): the severity that fails, accepted imports,
+  trusted npm scopes.
 - `modelsentry evaluate` (recall and false positives against `labels.csv`, a CI gate)
   and `modelsentry crosscheck` (agreement with picklescan, modelscan and fickling).
 - `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
@@ -75,7 +81,7 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 
 ### Results
 
-| Metric | Value (M4) |
+| Metric | Value (M5) |
 |---|---|
 | Malicious recall, all corpus formats | **100%** (79/79) |
 | Benign with high/critical findings | **0/56** corpus, **0/5** real Hugging Face checkpoints (M1) |
@@ -83,8 +89,9 @@ uv run modelsentry mcp monitor corpus/mcp_servers -- python -m theft_on_call.ser
 | Cross-check (malicious pickle files flagged of 56, M1) | ModelSentry 56, picklescan 52, modelscan 52, fickling 50 ([report](docs/reference/crosscheck.md)) |
 | Scan time, 512 MiB pickle | 1.35 s with YARA (Linux container) |
 | MCP test servers with planted behaviour found | **5/5**, benign server without a finding |
+| Findings on 2,315 files of 4 public repositories (`scan-changes`) | **0** ([details](docs/evaluation.md#files-that-are-not-models)) |
 | High findings on 728 tools of 46 public MCP servers | **0** ([details](docs/evaluation.md#mcp-definition-rules)) |
-| Tests / coverage | 1,463 tests, 99.9% line+branch |
+| Tests / coverage | 1,552 tests, 99.9% line+branch |
 
 ### Limitations
 
@@ -224,6 +231,8 @@ modelsentry/
 │   ├── rules.py                   # finding catalogue (M1)
 │   ├── evaluate.py                # recall / FPR against the corpus labels (M1)
 │   ├── risk.py                    # scoring
+│   ├── policy.py                  # policy file (M5)
+│   ├── changes.py                 # scan of a git change (M5)
 │   ├── models/
 │   │   ├── sniff.py               # magic bytes & container detection
 │   │   ├── scanner.py             # containers: torch zip/tar, joblib compression, .npy (M1)
@@ -292,7 +301,9 @@ modelsentry/
 │   ├── mcp_registry_sweep.py
 │   └── analysis.ipynb
 ├── action/
-│   └── action.yml                 # GitHub composite action
+│   ├── action.yml                 # GitHub composite action
+│   ├── base.sh                    # which commit to compare with
+│   └── scan.sh                    # runs scan-changes
 ├── tests/
 └── docs/
 ```
@@ -426,8 +437,8 @@ rule Pickle_Dangerous_Import_OS_System
 
 ### M5 — Reporting, AI-BOM & GitHub Action (Week 8)
 - [x] Reporters: rich TTY, JSON, Markdown, **SARIF** (findings show in GitHub Security tab), **CycloneDX ML-BOM** (model components: name, hash, format, source, licence, findings). Implementation: `modelsentry/report/`, `modelsentry bom` (ADR 0016).
-- [ ] `action/action.yml`: scans changed model files & MCP configs on PR; fails above configured severity.
-- [ ] `--policy` file (fail_on: high; allowlisted imports; trusted publishers).
+- [x] `action/action.yml`: scans changed model files & MCP configs on PR; fails above configured severity. Implementation: `action/`, `modelsentry/changes.py`, `modelsentry scan-changes` (ADR 0017).
+- [x] `--policy` file (fail_on: high; allowlisted imports; trusted publishers). Implementation: `modelsentry/policy.py` (ADR 0017).
 
 **Acceptance:** demo repo where a PR adding a malicious pickle is blocked with SARIF annotations.
 

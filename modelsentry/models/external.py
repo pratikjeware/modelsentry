@@ -63,7 +63,12 @@ type Runner = Callable[[Sequence[str], float], ProcessOutput]
 def run_process(argv: Sequence[str], timeout: float) -> ProcessOutput:
     """Default :data:`Runner`: run without a shell and capture text output."""
     completed = subprocess.run(
-        list(argv), capture_output=True, text=True, timeout=timeout, check=False
+        list(argv),
+        capture_output=True,
+        encoding="utf-8",
+        errors="surrogateescape",  # File names in the output need not be UTF-8.
+        timeout=timeout,
+        check=False,
     )
     return ProcessOutput(completed.returncode, completed.stdout, completed.stderr)
 

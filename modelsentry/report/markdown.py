@@ -6,6 +6,7 @@ from collections.abc import Sequence
 
 from modelsentry.findings import ScanResult, Severity
 from modelsentry.models.external import Comparison, Verdict
+from modelsentry.models.text import printable
 from modelsentry.rules import RULES_BY_ID, rule_url
 
 MAX_ROWS = 500
@@ -52,7 +53,7 @@ def _literal(text: str) -> str:
     The text quotes scanned files. In a code span it cannot add links, images, HTML or
     mentions, provided the span has more backticks around it than any run inside.
     """
-    line = " ".join(text.encode("utf-8", "backslashreplace").decode("utf-8").split())
+    line = " ".join(printable(text).split())
     longest = max((len(run) for run in _BACKTICKS.findall(line)), default=0)
     fence = "`" * (longest + 1)
     return f"{fence} {_cell(line)} {fence}"

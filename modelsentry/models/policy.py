@@ -13,6 +13,7 @@ candidate spelling is classified and the most severe verdict wins.
 """
 
 import _compat_pickle
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import cache
@@ -99,6 +100,18 @@ class PicklePolicy:
                 return Classification(Verdict.ALLOW, None, f"{m}.{n}")
         return Classification(Verdict.UNKNOWN, None, f"{module}.{name}")
 
+    def extended_by(self, other: "PicklePolicy") -> "PicklePolicy":
+        """This policy plus the entries of ``other``, whose severities win.
+
+        Deny still wins over allow, so ``other`` cannot allow what this policy denies.
+        """
+        return PicklePolicy(
+            self.deny_modules | other.deny_modules,
+            self.deny_names | other.deny_names,
+            self.allow_modules | other.allow_modules,
+            self.allow_names | other.allow_names,
+        )
+
     def _denied(self, module: str, name: str) -> Severity | None:
         return self.deny_names.get((module, name)) or self._denied_module(module)
 
@@ -146,17 +159,18 @@ def _traversals(module: str, name: str) -> list[tuple[str, str]]:
 def default_policy() -> PicklePolicy:
     """Load the policy shipped with ModelSentry (parsed once, then cached)."""
     text = resources.files("modelsentry.models").joinpath("policies/pickle.yaml").read_text("utf-8")
-    return parse_policy(text, "built-in pickle policy")
+    source = "built-in pickle policy"
+    return pickle_policy(parse_document(text, source), source)
 
 
-def load_policy(path: Path) -> PicklePolicy:
-    """Load and validate a policy file.
+def read_policy(path: Path) -> dict[object, object]:
+    """Read a policy file without interpreting its sections.
 
     Args:
         path: YAML policy file.
 
     Raises:
-        PolicyError: If the file is missing, too large or invalid.
+        PolicyError: If the file is missing, too large or not a policy.
     """
     try:
         size = path.stat().st_size
@@ -167,18 +181,18 @@ def load_policy(path: Path) -> PicklePolicy:
     except (OSError, UnicodeDecodeError) as exc:
         msg = f"cannot read policy {path}: {exc}"
         raise PolicyError(msg) from exc
-    return parse_policy(text, str(path))
+    return parse_document(text, str(path))
 
 
-def parse_policy(text: str, source: str) -> PicklePolicy:
-    """Parse and validate policy YAML.
+def parse_document(text: str, source: str) -> dict[object, object]:
+    """Parse policy YAML and check its version.
 
     Args:
         text: YAML document.
         source: Name used in error messages.
 
     Raises:
-        PolicyError: If the document does not follow the policy schema.
+        PolicyError: If the text is not YAML or not a mapping of the known version.
     """
     try:
         document = yaml.safe_load(text)
@@ -188,9 +202,22 @@ def parse_policy(text: str, source: str) -> PicklePolicy:
     if not isinstance(document, dict) or document.get("version") != _POLICY_VERSION:
         msg = f"{source}: expected a mapping with 'version: {_POLICY_VERSION}'"
         raise PolicyError(msg)
+    return document
+
+
+def pickle_policy(document: Mapping[object, object], source: str) -> PicklePolicy:
+    """Validate the lists of a policy document.
+
+    Args:
+        document: Mapping with ``version`` and optionally ``deny`` and ``allow``.
+        source: Name used in error messages.
+
+    Raises:
+        PolicyError: If the document does not follow the policy schema.
+    """
     unknown_keys = set(document) - {"version", "deny", "allow"}
     if unknown_keys:
-        msg = f"{source}: unknown top-level keys {sorted(unknown_keys)}"
+        msg = f"{source}: unknown top-level keys {sorted(map(str, unknown_keys))}"
         raise PolicyError(msg)
     deny_modules: dict[str, Severity] = {}
     deny_names: dict[tuple[str, str], Severity] = {}

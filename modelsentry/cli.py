@@ -7,9 +7,9 @@ result. Exit codes:
 * ``mcp list``: 0 success, 1 some entries could not be understood, 2 usage error or not
   an MCP configuration;
 * ``bom``, ``mcp introspect`` and ``mcp pin``: 0 success, 2 failure or usage error;
-* ``scan``, ``mcp audit``, ``mcp check``, ``mcp source``, ``mcp monitor``, ``mcp verify``,
-  ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or above
-  ``--fail-on`` / gate failed / something was not checked, 2 usage or
+* ``scan``, ``scan-changes``, ``mcp audit``, ``mcp check``, ``mcp source``, ``mcp monitor``,
+  ``mcp verify``, ``evaluate`` and ``crosscheck``: 0 clean / gate passed, 1 findings at or
+  above ``--fail-on`` / gate failed / something was not checked, 2 usage or
   configuration error (for example an invalid policy file).
 """
 
@@ -26,7 +26,8 @@ from rich.console import Console
 from rich.table import Table
 
 from modelsentry import __version__
-from modelsentry.config import LogLevel, Settings
+from modelsentry.changes import changed_files, scan_changes
+from modelsentry.config import EnvironmentSettings, LogLevel, Settings
 from modelsentry.corpus.build import (
     MIN_PER_LABEL,
     CorpusSummary,
@@ -50,10 +51,11 @@ from modelsentry.mcp.sandbox import sandboxed
 from modelsentry.mcp.shadowing import analyse_servers
 from modelsentry.mcp.static_source import scan_source
 from modelsentry.models.external import crosscheck, default_tools
-from modelsentry.models.policy import default_policy, load_policy
 from modelsentry.models.provenance import describe
 from modelsentry.models.scanner import Scanner, is_analysed
 from modelsentry.models.text import shorten
+from modelsentry.policy import ProjectPolicy, load_project_policy
+from modelsentry.report.annotations import github_annotations
 from modelsentry.report.cyclonedx import models_bom
 from modelsentry.report.json_out import scan_json
 from modelsentry.report.markdown import crosscheck_markdown, findings_markdown
@@ -84,6 +86,7 @@ mcp_app = typer.Typer(
 app.add_typer(mcp_app, name="mcp")
 
 _CONFIG_ERROR = 2
+_CHANGES = "scan-changes"
 _PICKLE_FAMILY = frozenset({"pickle", "torch-zip", "npz", "numpy", "tar"})
 _ExistingPaths = Annotated[
     list[Path], typer.Argument(exists=True, help="Files or directories to scan.")
@@ -119,7 +122,11 @@ _Captures = Annotated[
 _Format = Annotated[OutputFormat, typer.Option("--format", help="Report format.")]
 _Output = Annotated[Path | None, typer.Option(help="Write the report to this file.")]
 _FailOn = Annotated[
-    Severity, typer.Option(help="Exit with code 1 if any finding is at least this severe.")
+    Severity | None,
+    typer.Option(
+        help="Exit with code 1 if any finding is at least this severe. "
+        "Default: fail_on of the policy, or high."
+    ),
 ]
 
 
@@ -142,7 +149,7 @@ def main(
     ] = None,
     policy: Annotated[
         Path | None,
-        typer.Option(help="Pickle policy YAML. Default: MODELSENTRY_PICKLE_POLICY or built-in."),
+        typer.Option(help="Policy file (YAML). Default: MODELSENTRY_PICKLE_POLICY or built-in."),
     ] = None,
     version: Annotated[
         bool,
@@ -153,7 +160,7 @@ def main(
 
     Run `modelsentry COMMAND --help` for details and examples.
     """
-    settings = Settings()
+    settings = EnvironmentSettings() if ctx.invoked_subcommand == _CHANGES else Settings()
     if log_level is not None:
         settings.log_level = log_level
     if log_json is not None:
@@ -237,7 +244,7 @@ def scan(
     paths: _ExistingPaths,
     output_format: _Format = OutputFormat.TABLE,
     output: _Output = None,
-    fail_on: _FailOn = Severity.HIGH,
+    fail_on: _FailOn = None,
 ) -> None:
     """Scan model files for code execution and unsafe references.
 
@@ -248,7 +255,47 @@ def scan(
 
     Usage example: modelsentry scan model.pt --fail-on high --format sarif --output report.sarif
     """
-    _report(_scanner(ctx).scan_paths(paths), output_format, output, fail_on)
+    _report(_scanner(ctx).scan_paths(paths), output_format, output, _threshold(ctx, fail_on))
+
+
+@app.command(_CHANGES)
+def scan_changes_command(
+    ctx: typer.Context,
+    base: Annotated[str, typer.Argument(help="Commit or branch to compare with.")],
+    sarif: Annotated[Path | None, typer.Option(help="Also write a SARIF report here.")] = None,
+    summary: Annotated[
+        Path | None, typer.Option(help="Also append a Markdown report to this file.")
+    ] = None,
+    annotations: Annotated[
+        Path | None,
+        typer.Option(help="Also write the worst findings as GitHub workflow commands here."),
+    ] = None,
+    fail_on: _FailOn = None,
+) -> None:
+    """Scan the model files and MCP configurations that changed in a git repository.
+
+    Compares the working tree below the current directory with BASE. Models are recognised by
+    content, MCP configurations by name (.mcp.json, mcp.json and similar). Nothing is
+    loaded, started or downloaded, and a .env file is not read, because it may be part of the
+    change. The GitHub Action runs this command.
+
+    Usage example: modelsentry scan-changes origin/main --sarif report.sarif
+    """
+    threshold = _threshold(ctx, fail_on)
+    try:
+        paths = changed_files(base)
+    except ModelSentryError as exc:
+        _fail(exc, _CONFIG_ERROR)
+    results, others = scan_changes(paths, _scanner(ctx), _policy(ctx).trusted_scopes)
+    logger.info("checked %d file(s), %d other file(s) changed", len(results), others)
+    if sarif:
+        _write(scan_sarif(results), sarif)
+    if summary:
+        with summary.open("a", encoding="utf-8") as handle:
+            handle.write(findings_markdown(results))
+    if annotations:
+        _write(github_annotations(results), annotations)
+    _report(results, OutputFormat.TABLE, None, threshold)
 
 
 @app.command("bom")
@@ -388,6 +435,7 @@ def mcp_list(configs: _Configs) -> None:
 
 @mcp_app.command("audit")
 def mcp_audit(
+    ctx: typer.Context,
     configs: _Configs,
     online: Annotated[
         bool,
@@ -397,7 +445,7 @@ def mcp_audit(
     ] = False,
     output_format: _Format = OutputFormat.TABLE,
     output: _Output = None,
-    fail_on: _FailOn = Severity.HIGH,
+    fail_on: _FailOn = None,
 ) -> None:
     """Check the packages that MCP client configurations run.
 
@@ -407,11 +455,12 @@ def mcp_audit(
 
     Usage example: modelsentry mcp audit .mcp.json --online --fail-on medium
     """
+    trusted = _policy(ctx).trusted_scopes
     loaded = _load_configs(configs)
     with httpx2.Client(timeout=TIMEOUT_SECONDS) as client:
         lookups = Lookups(HttpRegistry(client), datetime.now(UTC)) if online else None
         results = [
-            ScanResult(config.path, "mcp-config", tuple(audit_config(config, lookups)))
+            ScanResult(config.path, "mcp-config", tuple(audit_config(config, lookups, trusted)))
             for config in loaded
         ]
     failures = lookups.failures if lookups else []
@@ -419,17 +468,18 @@ def mcp_audit(
         logger.error("%s", failure)
     # What was not understood or not looked up was not checked, so the audit cannot pass.
     incomplete = _log_problems(loaded) or bool(failures)
-    _report(results, output_format, output, fail_on)
+    _report(results, output_format, output, _threshold(ctx, fail_on))
     if incomplete:
         raise typer.Exit(code=1)
 
 
 @mcp_app.command("check")
 def mcp_check(
+    ctx: typer.Context,
     captures: _Captures,
     output_format: _Format = OutputFormat.TABLE,
     output: _Output = None,
-    fail_on: _FailOn = Severity.HIGH,
+    fail_on: _FailOn = None,
 ) -> None:
     """Check the tool definitions of MCP servers for hidden instructions.
 
@@ -444,7 +494,7 @@ def mcp_check(
         connected = [server for other in loaded[:index] + loaded[index + 1 :] for server in other]
         findings = analyse_servers(loaded[index], str(path), connected)
         results.append(ScanResult(str(path), "mcp-definitions", tuple(findings)))
-    _report(results, output_format, output, fail_on)
+    _report(results, output_format, output, _threshold(ctx, fail_on))
 
 
 @mcp_app.command("introspect")
@@ -482,7 +532,7 @@ def mcp_monitor(
     source: _Source,
     command: _Command,
     output_format: _Format = OutputFormat.TABLE,
-    fail_on: _FailOn = Severity.HIGH,
+    fail_on: _FailOn = None,
 ) -> None:
     """Run an MCP server in a sandbox, call its tools and report what it does.
 
@@ -509,7 +559,7 @@ def mcp_monitor(
         [ScanResult(str(source), "mcp-behaviour", tuple(seen.findings))],
         output_format,
         None,
-        fail_on,
+        _threshold(ctx, fail_on),
     )
     if seen.problems:
         raise typer.Exit(code=1)
@@ -540,7 +590,7 @@ def mcp_verify(
     captures: _Captures,
     output_format: _Format = OutputFormat.TABLE,
     output: _Output = None,
-    fail_on: _FailOn = Severity.HIGH,
+    fail_on: _FailOn = None,
 ) -> None:
     """Report what MCP servers changed since they were pinned.
 
@@ -566,7 +616,7 @@ def mcp_verify(
         _fail(exc, _CONFIG_ERROR)
     for problem in missing:
         logger.error("%s", problem)
-    _report(results, output_format, output, fail_on)
+    _report(results, output_format, output, _threshold(ctx, fail_on))
     if missing:
         raise typer.Exit(code=1)
 
@@ -579,7 +629,7 @@ def mcp_source(
     ],
     output_format: _Format = OutputFormat.TABLE,
     output: _Output = None,
-    fail_on: _FailOn = Severity.HIGH,
+    fail_on: _FailOn = None,
 ) -> None:
     """Search the source code of MCP servers for dangerous patterns.
 
@@ -596,7 +646,7 @@ def mcp_source(
         ]
     except ModelSentryError as exc:
         _fail(exc, _CONFIG_ERROR)
-    _report(results, output_format, output, fail_on)
+    _report(results, output_format, output, _threshold(ctx, fail_on))
 
 
 @rules_app.command("list")
@@ -682,13 +732,20 @@ def _report(
         raise typer.Exit(code=1)
 
 
-def _scanner(ctx: typer.Context) -> Scanner:
-    settings = _settings(ctx)
+def _policy(ctx: typer.Context) -> ProjectPolicy:
+    path = _settings(ctx).pickle_policy
     try:
-        loaded = load_policy(settings.pickle_policy) if settings.pickle_policy else default_policy()
+        return load_project_policy(path) if path else ProjectPolicy()
     except ModelSentryError as exc:
         _fail(exc, _CONFIG_ERROR)
-    return Scanner(loaded, settings.scan_limits())
+
+
+def _threshold(ctx: typer.Context, fail_on: Severity | None) -> Severity:
+    return fail_on or _policy(ctx).fail_on
+
+
+def _scanner(ctx: typer.Context) -> Scanner:
+    return Scanner(_policy(ctx).pickle, _settings(ctx).scan_limits())
 
 
 def _write(text: str, output: Path | None) -> None:

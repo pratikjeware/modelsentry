@@ -1,6 +1,7 @@
 # 0004: Static pickle analyzer
 
-- **Status:** Accepted
+- **Status:** Accepted; [0017](0017-policy-and-github-action.md) changes how a custom policy combines
+  with the built-in one
 - **Date:** 2026-12-06
 
 ## Context

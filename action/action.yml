@@ -1,0 +1,77 @@
+name: ModelSentry
+description: >-
+  Checks the model files and MCP configurations that a pull request changes, and fails if it
+  finds code execution, unsafe files or suspicious packages.
+author: Pratik Jeware
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  fail-on:
+    description: >-
+      Fail on findings of this severity or worse (info, low, medium, high, critical).
+      Default: fail_on of the policy, or high.
+    default: ""
+  policy:
+    description: Path of a policy file in the repository.
+    default: ""
+  base:
+    description: >-
+      Commit to compare with. Default: the target branch in pull requests, otherwise nothing,
+      so that all files are checked.
+    default: ""
+  upload-sarif:
+    description: >-
+      Send the findings to GitHub code scanning. Needs the permission security-events: write.
+    default: "true"
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report. Empty if the check could not run.
+    value: ${{ steps.scan.outputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        # Set here, so that uv does not look for a version in the checked-out repository.
+        version: "0.11.32"
+        enable-cache: false
+
+    - name: Install ModelSentry
+      shell: bash
+      # Not in the checked-out repository, whose uv settings belong to the pull request.
+      working-directory: ${{ github.action_path }}/..
+      env:
+        UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/modelsentry/venv
+      run: uv sync --quiet --locked --no-dev --no-editable --python 3.12
+
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        WORK: ${{ runner.temp }}/modelsentry
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_POLICY: ${{ inputs.policy }}
+      run: '"$ACTION_PATH/scan.sh"'
+
+    - name: Upload to code scanning
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif-file }}
+        category: modelsentry
+
+    - name: Result
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+      run: |
+        if [ "$EXIT_CODE" != "0" ]; then
+          echo "::error title=ModelSentry::Findings reach the configured severity, see the job summary."
+          exit 1
+        fi

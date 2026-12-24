@@ -34,7 +34,7 @@ class Settings(BaseSettings):
         log_level: Minimum level of log records that are emitted.
         log_json: Emit one JSON object per log line instead of human-readable text.
         corpus_dir: Directory the sample corpus is generated into and verified from.
-        pickle_policy: Custom pickle allow/deny policy (YAML); ``None`` uses the
+        pickle_policy: Policy file of the project (YAML); ``None`` uses the
             built-in policy.
         max_stream_bytes: Bytes read from any single stream (bounds decompression bombs).
         max_opcodes: Pickle opcodes, GGUF metadata values or ONNX protobuf fields
@@ -114,3 +114,13 @@ class Settings(BaseSettings):
             "modelscan": self.modelscan_command,
             "fickling": self.fickling_command,
         }
+
+
+class EnvironmentSettings(Settings):
+    """Settings from environment variables only.
+
+    For checkouts of somebody else's change: a ``.env`` file there is theirs and could switch
+    off the check.
+    """
+
+    model_config = SettingsConfigDict(env_file=None)

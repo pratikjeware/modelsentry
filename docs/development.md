@@ -69,7 +69,7 @@ Doctests in `modelsentry/` run as part of `pytest`.
 ## Changing the pickle policy
 
 The built-in policy is `modelsentry/models/policies/pickle.yaml` (format in
-[Configuration](configuration.md#pickle-policy)).
+[Configuration](configuration.md#policy-file)).
 
 The deny list also classifies callables named in Keras configurations.
 
@@ -144,6 +144,7 @@ a medium `MS-KER-003` finding.
 ```text
 modelsentry/            package
   cli.py config.py log.py errors.py
+  policy.py changes.py  policy file, scan of a git change (M5)
   findings.py rules.py  finding model and catalogue (M1)
   evaluate.py           corpus scoring (M1)
   corpus/               safe corpus generator (M0)
@@ -153,6 +154,7 @@ modelsentry/            package
   mcp/                  MCP configurations, packages and tool definitions (M3)
   yara/                 YARA engine and built-in rules (M2)
   report/               table, JSON, SARIF, Markdown and CycloneDX reports (M1, M5)
+action/                 GitHub Action: action.yml and its two scripts (M5)
 rules/semgrep/          project Semgrep rules + rule tests
 corpus/mcp_servers/     small MCP servers to test against, run only in the sandbox
 tests/semgrep/          examples for the rules in modelsentry/mcp/semgrep/

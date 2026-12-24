@@ -4,11 +4,11 @@
 
 **Default severity:** medium
 
-The operating system refused to read the file (permissions, I/O error) or it is not a regular file.
+The operating system refused to read the file (permissions, I/O error) or it is not a regular file, or its content is not available.
 
 ## Description
 
-Unreadable files cannot be checked, so they are reported rather than skipped.
+Files that cannot be checked are reported rather than skipped. The finding is high when the content exists elsewhere and a check without it would be misleading: a Git LFS pointer instead of the model, a submodule that is not checked out, or an MCP configuration (or an entry in it) that could not be understood.
 
 ## Example evidence
 
@@ -18,7 +18,7 @@ medium MS-SCAN-002 model.pt could not be read: Permission denied
 
 ## Remediation
 
-Fix permissions or scan the file where it can be read.
+Fix permissions or scan the file where it can be read. For Git LFS, run `git lfs pull` first; for submodules, `git submodule update --init`.
 
 ## False positives and tuning
 

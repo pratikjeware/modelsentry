@@ -171,6 +171,9 @@ flowchart LR
 | `modelsentry/mcp/definitions.py` | Reads captured server definitions and lists every string in them. |
 | `modelsentry/mcp/visible_text.py` | Finds invisible characters and normalises text for matching. |
 | `modelsentry/mcp/description_rules.py`, `shadowing.py` | Rules for one definition, and for servers that interfere with each other (ADR 0009). |
+| `modelsentry/policy.py` | The project's policy file: severity that fails, own pickle lists, trusted npm scopes (M5, ADR 0017). |
+| `modelsentry/changes.py` | Asks git what changed and scans it: models by content, MCP configurations by name (M5, ADR 0017). |
+| `action/` | GitHub Action: installs ModelSentry, runs `scan-changes`, uploads the SARIF report. |
 | `modelsentry/evaluate.py` | Verifies a corpus and scores the scanner against `labels.csv`. |
 | `modelsentry/models/provenance.py` | Hash, size and declared licence of a model file, for the bill of materials (M5). |
 | `modelsentry/report/` | Rich tables, JSON (schema version 1), SARIF, Markdown, and the CycloneDX bill of materials (M5, ADR 0016). |
@@ -220,6 +223,25 @@ How each format is handled:
 A file of unknown type is tried as every format without a magic number at offset 0, and
 all matches are analysed. YARA rules run on every file that is not a container and on
 the pickles, arrays and configurations inside containers.
+
+## Data flow: GitHub Action
+
+```mermaid
+sequenceDiagram
+    participant GH as Pull request
+    participant B as base.sh
+    participant S as scan.sh
+    participant M as scan-changes
+    participant CS as Code scanning
+    GH->>B: merge commit, checked out with its parents
+    B-->>S: target branch (first parent)
+    S->>M: compare the working tree with it
+    M->>M: models by content, MCP configurations by name
+    M-->>S: SARIF, job summary, exit code
+    S-->>GH: annotations
+    S->>CS: SARIF
+    S-->>GH: job fails if a finding reaches the severity
+```
 
 ## Data flow: `mcp monitor`
 
@@ -280,3 +302,5 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
 - **M4** ([done](milestones/M4.md)) added pinning (`modelsentry mcp pin` and `mcp verify`)
   and behavioural checks in the sandbox (`modelsentry mcp monitor`). The test servers live in
   `corpus/mcp_servers/`.
+- **M5** ([done](milestones/M5.md)) added SARIF, Markdown and CycloneDX reports, the policy
+  file, `modelsentry scan-changes` and the GitHub Action.
