@@ -13,7 +13,8 @@ All notable changes to this project are documented here. The format follows
 - Zip members that cannot be opened at all, for example because they are marked as encrypted, are a
   high finding instead of a medium one.
 - `MCP-SRC-003` no longer reports input for a child process that was started with a copy of the
-  environment. The first MCP servers of the M6 sweep showed this false alarm.
+  environment, a single variable read through another name for `process.env`, or output of the
+  server itself. The M6 sweep showed these false alarms.
 - Text files that start like `const x = ...` are no longer taken for protocol 0 pickles.
 - File names that are not valid UTF-8 no longer stop the table report.
 - The sandbox of `modelsentry mcp introspect` no longer shows the server the DNS servers and
@@ -38,6 +39,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- M6: [results of the sweep](docs/evaluation.md#research-sweep) of 2,000 models and 308 MCP servers,
+  and the milestone report.
 - M6: tools for the [research sweep](docs/research-sweep.md) in `sweep/`: `hf_sweep.py` scans the
   pickle files of public models, `mcp_registry_sweep.py` scans public MCP servers, and
   `analysis.ipynb` summarises both without naming an artifact (ADR 0018). They are not part of

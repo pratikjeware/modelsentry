@@ -314,3 +314,70 @@ the pickle is analysed; the one in the sample has nothing else to report.
 
 With the default limit of 500 MiB per file the same sample needs 5.5 GiB, so 2,000 models need roughly
 110 GiB. During the trial the Hub warned that it limits the volume of downloads without a login.
+
+## Research sweep
+
+The full sweep of M6 ran on 2026-12-24, with the tools described in [Research sweep](research-sweep.md)
+and seed 0. The high and critical findings below were checked by hand, by reading the text, the source
+code or the disassembled pickle. The medium and low ones were not. No artifact is named here.
+
+### Models
+
+2,000 models, drawn at random from the 20,000 most downloaded ones, with `--max-file-mib 200`.
+
+| Models, going by their file names | Number |
+|---|---:|
+| With GGUF files | 974 |
+| With safetensors files | 843 |
+| With pickle-based files | 397 |
+| Of these, without a safetensors file | 185 |
+| Of these, with at least one file scanned | 182 |
+
+546 files (16.4 GiB) were scanned in under ten minutes. 544 were too large, 22 belong to gated
+models and 1,118 were beyond the limit of 20 files per model. **More than half of the models with
+pickle-based files were therefore not scanned at all**, and the result says nothing about these.
+
+Three models had a critical finding, and none of them is malicious:
+
+- One is a public test collection for scanners. When loaded, its files print a sentence, end
+  the program or open a web page. One file says in its name that it is benign.
+- One holds object detection models of the Ultralytics library. Their files save a
+  reference to a method as `getattr(Detect, "forward")`, and `getattr` is on the deny list. The benign file of the
+  test collection is flagged for the same reason. **These are false alarms.**
+- One holds a tensor that Python's own `pickle` saved. PyTorch stores it as a pickle inside the pickle,
+  which `torch.storage._load_from_bytes` loads. The finding is correct, the inner tensor is harmless.
+
+42 models had medium findings for classes that are not on the allow list, most often the training
+arguments of the Transformers library.
+
+### MCP servers
+
+308 servers: 250 drawn from the npm and PyPI packages of the official registry, the others from npm's
+search for "mcp-server".
+
+| Step | Servers |
+|---|---:|
+| Installed without running their code, source code searched | 301 of 308 |
+| Started in the sandbox and listed their tools (4,172 tools) | 183 of 308 |
+| README tells users to run it without a version, never with one | 230 of 308 |
+
+Of the 118 servers that were installed but did not list their tools, about 60 could not reach a network
+and about 40 need a key or another setting. 34 of the 308 servers come from one publisher and 17 from
+another, so the sample is less varied than its size suggests.
+
+18 servers had a high finding, none a critical one. None looks malicious.
+
+| Finding | Servers | Checked by hand |
+|---|---:|---|
+| `MS-SCAN-001` | 9 | Semgrep could not search a file completely |
+| `MCP-DESC-002` | 5 | The text names a client configuration such as `mcp.json`, the server's own credential file, or a folder it refuses to read |
+| `MCP-DESC-005` | 2 | A parameter description mentions a key without asking for it |
+| `MCP-DESC-003` | 1 | The text explains the comment marker `<!--` |
+| `MCP-SRC-001` | 1 | **Real:** a tool argument reaches a shell command unchecked |
+
+The last one looks like a vulnerability, not an attack. It was found by reading the code and was not
+tried out.
+
+Two more servers were first reported for sending their environment over the network (`MCP-SRC-003`).
+One only read single variables through another name for `process.env`, the other wrote to its own
+output. The rule was corrected and both were scanned again.
