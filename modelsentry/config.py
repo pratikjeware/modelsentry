@@ -43,6 +43,8 @@ class Settings(BaseSettings):
         modelscan_command: Command prefix used to run modelscan in ``crosscheck``.
         fickling_command: Command prefix used to run fickling in ``crosscheck``.
         crosscheck_timeout: Seconds each external tool may run per file.
+        semgrep_command: Command prefix used to run Semgrep in ``mcp source``.
+        semgrep_timeout: Seconds Semgrep may run per server.
 
     Example:
         >>> Settings(log_level=LogLevel.DEBUG).log_level
@@ -70,6 +72,8 @@ class Settings(BaseSettings):
     modelscan_command: list[str] = Field(default_factory=lambda: ["modelscan"], min_length=1)
     fickling_command: list[str] = Field(default_factory=lambda: ["fickling"], min_length=1)
     crosscheck_timeout: float = Field(default=120.0, gt=0)
+    semgrep_command: list[str] = Field(default_factory=lambda: ["semgrep"], min_length=1)
+    semgrep_timeout: float = Field(default=600.0, gt=0)
 
     def scan_limits(self) -> ScanLimits:
         """The resource limits these settings describe.

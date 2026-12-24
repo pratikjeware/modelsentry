@@ -193,3 +193,21 @@ Recall is not measured yet. It follows with the test servers in `corpus/mcp_serv
 related terms that are not in the list of known packages. Three were reported (0.14%):
 `playwright-mcp`, `storybook-mcp` and `kubernetes-mcp-server-linux-arm64`. They were not
 examined further, so they may be harmless.
+
+## MCP source code rules
+
+`modelsentry mcp source` was run on 2026-12-23 with Semgrep 1.188.0 on the complete
+repositories of six public server projects:
+
+| Repository | Commit | Findings |
+|---|---|---|
+| [awslabs/mcp](https://github.com/awslabs/mcp) | `5ec2f2da` | 7 medium (`MCP-SRC-002`) |
+| [modelcontextprotocol/servers](https://github.com/modelcontextprotocol/servers) | `27190e14` | 2 low (`MS-SCAN-001`) |
+| [upstash/context7](https://github.com/upstash/context7) | `2c64c49a` | 2 low (`MS-SCAN-001`) |
+| [microsoft/playwright-mcp](https://github.com/microsoft/playwright-mcp) | `5c51bcf7` | 1 low (`MS-SCAN-001`) |
+| [github/github-mcp-server](https://github.com/github/github-mcp-server) | `66db608f` | none (written in Go, only its scripts are searched) |
+| [makenotion/notion-mcp-server](https://github.com/makenotion/notion-mcp-server) | `9508ae7c` | none |
+
+No finding was high. The rules were adjusted on the same repositories, so expect more on
+others. Their dependencies were not installed and not searched. The rule tests in
+`tests/semgrep/` cover each rule with matching and harmless code.

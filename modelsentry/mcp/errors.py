@@ -13,3 +13,7 @@ class CaptureError(ModelSentryError):
 
 class RegistryError(ModelSentryError):
     """A package registry or the OSV database gave no usable answer."""
+
+
+class SourceScanError(ModelSentryError):
+    """Semgrep could not be run or gave no usable report."""

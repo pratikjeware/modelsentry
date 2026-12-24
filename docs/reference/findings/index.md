@@ -37,6 +37,10 @@ Every finding ID ModelSentry reports, with its default severity. Each page expla
 | [MCP-PKG-004](MCP-PKG-004.md) | MCP package has a known vulnerability | high |
 | [MCP-PKG-005](MCP-PKG-005.md) | MCP package does not exist | high |
 | [MCP-PKG-006](MCP-PKG-006.md) | MCP package is very new | low |
+| [MCP-SRC-001](MCP-SRC-001.md) | MCP tool argument is executed | high |
+| [MCP-SRC-002](MCP-SRC-002.md) | MCP tool argument is used as a file path | medium |
+| [MCP-SRC-003](MCP-SRC-003.md) | MCP server sends its environment over the network | high |
+| [MCP-SRC-004](MCP-SRC-004.md) | MCP server executes code built at run time | medium |
 | [MS-FMT-001](MS-FMT-001.md) | Format not analysed | info |
 | [MS-FMT-002](MS-FMT-002.md) | Unsupported compression | medium |
 | [MS-FMT-003](MS-FMT-003.md) | Malformed container | medium |

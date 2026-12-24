@@ -2,11 +2,11 @@
 
 All commands support `--help`. Logs go to **stderr**, command output to **stdout**.
 
-| Exit code | `scan`, `mcp audit`, `mcp check`, `evaluate`, `crosscheck` | `corpus` commands | `mcp list` |
+| Exit code | `scan`, `mcp audit`, `mcp check`, `mcp source`, `evaluate`, `crosscheck` | `corpus` commands | `mcp list` |
 |---|---|---|---|
 | `0` | No finding at or above `--fail-on` / gate passed / all tools agree | Success | Success |
 | `1` | Findings at or above `--fail-on` / gate failed / a tool disagrees | Expected failure (message logged) | A server entry could not be understood |
-| `2` | Invalid usage or configuration (bad option, missing path, invalid policy) | Invalid usage | Invalid usage, or not an MCP configuration |
+| `2` | Invalid usage or configuration (bad option, missing path, invalid policy, Semgrep missing or failed) | Invalid usage | Invalid usage, or not an MCP configuration |
 
 ## Global options
 
@@ -218,6 +218,39 @@ $ uv run modelsentry mcp check calc.json
 
 The findings are heuristics. Low findings such as "gives the model an order" are common in
 honest servers; see [Evaluation](evaluation.md#mcp-definition-rules).
+
+## `modelsentry mcp source`
+
+Searches the source code of MCP servers (JavaScript, TypeScript and Python) with
+[Semgrep](https://semgrep.dev/docs/). The code is parsed, never executed. Dependencies
+inside the directory, such as `node_modules`, are searched too.
+
+| Rule | Reports |
+|---|---|
+| `MCP-SRC-001` (high) | A tool argument is executed by a shell or as code |
+| `MCP-SRC-002` (medium) | A tool argument is used as a file path without a visible check |
+| `MCP-SRC-003` (high) | All environment variables are sent over the network |
+| `MCP-SRC-004` (medium) | Code built at run time is executed |
+| `MS-SCAN-001` (high, low) | A file was not searched, or some of its lines were not |
+
+| Argument / option | Default | Meaning |
+|---|---|---|
+| `DIRECTORIES...` | required | Source code of one server each. |
+| `--format`, `--output`, `--fail-on` | as for `scan` | See [`modelsentry scan`](#modelsentry-scan). |
+
+Semgrep is not installed with ModelSentry. With `uv` it needs no installation:
+
+```console
+$ export MODELSENTRY_SEMGREP_COMMAND='["uvx","semgrep==1.188.0"]'
+$ uv run modelsentry mcp source ./my-server
+                                          ModelSentry scan                                          
+┏━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Severity ┃ Rule        ┃ Location            ┃ Message                                           ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ high     │ MCP-SRC-001 │ my-server:server.py │ server.py line 9: a tool argument reaches a shell │
+│          │             │                     │ command or is executed as code                    │
+└──────────┴─────────────┴─────────────────────┴───────────────────────────────────────────────────┘
+```
 
 ## `modelsentry evaluate`
 

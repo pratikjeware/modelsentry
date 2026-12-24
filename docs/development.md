@@ -28,6 +28,7 @@ Run the full set locally before pushing; CI (`.github/workflows/ci.yml`) runs th
 | Tests + coverage (>= 85%, branch) | `uv run pytest --cov=modelsentry --cov-branch --cov-fail-under=85` |
 | Bandit (medium+) | `uv run bandit -c pyproject.toml -r modelsentry -ll` |
 | Semgrep project rules | `uvx semgrep==1.188.0 --test rules/semgrep` and `uvx semgrep==1.188.0 scan --error --config rules/semgrep/forbidden-loaders.yaml modelsentry` |
+| Semgrep rules for MCP servers | `uvx semgrep==1.188.0 --test --config modelsentry/mcp/semgrep tests/semgrep` |
 | Semgrep `p/python` (high) | `uvx semgrep==1.188.0 scan --error --severity ERROR --config p/python modelsentry` |
 | Dependency audit | `uv export --all-groups --no-emit-project --format requirements-txt > /tmp/req.txt && uv run pip-audit --strict --disable-pip -r /tmp/req.txt` |
 | Secrets | `gitleaks git --redact .` |
@@ -103,6 +104,14 @@ The deny list also classifies callables named in Keras configurations.
 4. Run `evaluate`: a rule of severity high or critical that hits a benign sample fails
    the detection gate.
 
+## Adding a Semgrep rule for MCP servers
+
+1. Add the rule to `modelsentry/mcp/semgrep/mcp-node.yaml` or `mcp-python.yaml`, with
+   `metadata.finding` set to a rule ID from `modelsentry/rules.py` and the matching severity
+   (`ERROR` for high, `WARNING` for medium).
+2. Add matching (`ruleid:`) and harmless (`ok:`) examples to the file of the same name in
+   `tests/semgrep/` and run the rule tests from the table above.
+
 ## Regenerating the name and template lists
 
 `modelsentry/models/policies/chat_templates.yaml` holds hashes of the chat templates in
@@ -144,6 +153,7 @@ modelsentry/            package
   yara/                 YARA engine and built-in rules (M2)
   report/               table, JSON and Markdown reports (M1)
 rules/semgrep/          project Semgrep rules + rule tests
+tests/semgrep/          examples for the rules in modelsentry/mcp/semgrep/
 tests/                  pytest suite (+ recording unpickler harness)
 docs/                   MkDocs site (this documentation)
 corpus/generated/       build output (git-ignored)

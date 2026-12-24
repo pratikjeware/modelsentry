@@ -162,6 +162,7 @@ flowchart LR
 | `modelsentry/mcp/config_parse.py` | Reads the server list from MCP client configurations (M3, ADR 0008). Pure parsing; only `load_config` touches the filesystem. |
 | `modelsentry/mcp/package_refs.py`, `package_rules.py` | Work out which packages a command line runs, and check their versions and names offline (ADR 0010). |
 | `modelsentry/mcp/registry.py`, `package_meta.py` | HTTP client for npm, PyPI and OSV, and the pure checks of their answers (ADR 0011). The only network access in the package. |
+| `modelsentry/mcp/static_source.py`, `semgrep/` | Runs Semgrep on server source code, and the rules it uses (ADR 0012). |
 | `modelsentry/mcp/definitions.py` | Reads captured server definitions and lists every string in them. |
 | `modelsentry/mcp/visible_text.py` | Finds invisible characters and normalises text for matching. |
 | `modelsentry/mcp/description_rules.py`, `shadowing.py` | Rules for one definition, and for servers that interfere with each other (ADR 0009). |
@@ -249,7 +250,8 @@ see ADR 0002) treats artifacts as hostile input, exactly as later scanners must.
 - **M2** (done) added the Keras, GGUF, ONNX and safetensors analyzers and YARA; see
   [the milestone report](milestones/M2.md).
 - **M3** (in progress) has added the configuration parser behind `modelsentry mcp list`
-  and the definition rules behind `modelsentry mcp check`,
-  and package checks behind `modelsentry mcp audit`.
+  the definition rules behind `modelsentry mcp check`,
+  package checks behind `modelsentry mcp audit`,
+  and source code rules behind `modelsentry mcp source`.
 - **M3/M4** add MCP analyzers and the sandbox; their test servers will live in
   `corpus/mcp_servers/` per the plan.

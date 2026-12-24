@@ -89,6 +89,10 @@ nav:
           - "MCP-PKG-004": reference/findings/MCP-PKG-004.md
           - "MCP-PKG-005": reference/findings/MCP-PKG-005.md
           - "MCP-PKG-006": reference/findings/MCP-PKG-006.md
+          - "MCP-SRC-001": reference/findings/MCP-SRC-001.md
+          - "MCP-SRC-002": reference/findings/MCP-SRC-002.md
+          - "MCP-SRC-003": reference/findings/MCP-SRC-003.md
+          - "MCP-SRC-004": reference/findings/MCP-SRC-004.md
           - "MS-FMT-001": reference/findings/MS-FMT-001.md
           - "MS-FMT-002": reference/findings/MS-FMT-002.md
           - "MS-FMT-003": reference/findings/MS-FMT-003.md
@@ -108,6 +112,7 @@ nav:
       - "0009 Rules for poisoned definitions": decisions/0009-mcp-description-rules.md
       - "0010 Offline package checks": decisions/0010-mcp-package-checks.md
       - "0011 Registry lookups": decisions/0011-registry-lookups.md
+      - "0012 MCP source code rules": decisions/0012-mcp-source-rules.md
   - Milestones:
       - "M0: Safe corpus and CI": milestones/M0.md
       - "M1: Pickle scanner": milestones/M1.md
