@@ -32,4 +32,5 @@ GitHub Pages ([ADR 0019](decisions/0019-release-1-0.md)). Nothing else publishes
 |---|---|
 | "Build and check the package" fails | Nothing was uploaded. Delete the release and the tag, fix the cause and start again. |
 | The upload fails with `invalid-publisher` | The publisher on PyPI does not match the table above. Correct it and run the job again. |
+| `Tag is not allowed to deploy to github-pages` | Allow tags `v*` in that environment, or start the workflow "Documentation" by hand on `main`. |
 | The published version is broken | [Yank](https://docs.pypi.org/project-management/yanking/) it on PyPI and release a new version. A version number cannot be used twice. |
