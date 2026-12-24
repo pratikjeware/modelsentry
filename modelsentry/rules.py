@@ -726,6 +726,37 @@ MCP_SRC_DYNAMIC = Rule(
     "Template engines and validators generate code. Expect findings in `node_modules`.",
     (_CWE_94,),
 )
+MCP_PIN_CHANGED = Rule(
+    "MCP-PIN-001",
+    "MCP definition changed since it was pinned",
+    Severity.HIGH,
+    "A tool, prompt, resource template or the instructions of a server differ from the version "
+    "that was approved with `modelsentry mcp pin`.",
+    "Clients ask for approval once. A server can offer harmless tools until then and change "
+    "their description or parameters in a later version (rug pull). Every field counts; the "
+    "order of the fields does not. The message names the fields that differ.",
+    "high MCP-PIN-001 notes.json:notes > tool save_note tool save_note changed (description) "
+    "since the pin of 2026-12-24T09:00:00+00:00",
+    "Read the new definition and run `modelsentry mcp check` on the capture. If the change is "
+    "fine, pin the server again. If not, go back to the old version and report the server.",
+    "Every normal update that rewords a description. Servers that put changing data, such as "
+    "the date, into a definition are reported each time.",
+    (_TOOL_POISONING, _OWASP_MCP03),
+)
+MCP_PIN_ADDED = Rule(
+    "MCP-PIN-002",
+    "MCP server offers something new since it was pinned",
+    Severity.MEDIUM,
+    "The server offers a tool, prompt or resource template that it did not have when it was "
+    "approved with `modelsentry mcp pin`.",
+    "Nobody has approved the new definition, and its text reaches the model as soon as the "
+    "server is connected.",
+    "medium MCP-PIN-002 notes.json:notes > tool delete_note tool delete_note is new since the "
+    "pin of 2026-12-24T09:00:00+00:00",
+    "Read the new definition, run `modelsentry mcp check` on the capture and pin the server again.",
+    "Normal updates that add features, and servers whose tools depend on their configuration.",
+    (_TOOL_POISONING, _OWASP_MCP03),
+)
 FMT_NOT_ANALYSED = Rule(
     "MS-FMT-001",
     "Format not analysed",
@@ -835,6 +866,8 @@ RULES: tuple[Rule, ...] = (
     MCP_SRC_PATH,
     MCP_SRC_ENVIRONMENT,
     MCP_SRC_DYNAMIC,
+    MCP_PIN_CHANGED,
+    MCP_PIN_ADDED,
     FMT_NOT_ANALYSED,
     FMT_UNSUPPORTED_COMPRESSION,
     FMT_MALFORMED_CONTAINER,

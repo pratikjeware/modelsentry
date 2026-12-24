@@ -57,7 +57,8 @@ uv run modelsentry mcp check notes.json             # hidden instructions; exit 
 - `modelsentry mcp`: servers in the configurations of Claude, Cursor and VS Code (`list`),
   their packages (`audit`, with `--online` for npm, PyPI and OSV), dangerous source code with
   Semgrep (`source`), the definitions of a running server, asked in a Docker sandbox without
-  network (`introspect`), and hidden instructions and shadowing in them (`check`).
+  network (`introspect`), hidden instructions and shadowing in them (`check`), and changes
+  after you approved them (`pin`, `verify`).
 - `modelsentry evaluate` (recall and false positives against `labels.csv`, a CI gate)
   and `modelsentry crosscheck` (agreement with picklescan, modelscan and fickling).
 - `modelsentry corpus build | verify | catalogue`: deterministic generator for pickle,
@@ -82,7 +83,7 @@ uv run modelsentry mcp check notes.json             # hidden instructions; exit 
 ### Limitations
 
 - MCP definition rules know typical English phrases; reworded or translated instructions are
-  missed. What a tool does when it is called, and changes after an update, follow in M4.
+  missed. What a tool does when it is called follows in M4.
 - TensorFlow SavedModel is not analysed; such files are reported as `MS-FMT-001`.
 - ONNX external data that leaves the model directory through a symbolic link is not
   detected, and the wording of chat templates is not judged.
@@ -332,7 +333,7 @@ rule Pickle_Dangerous_Import_OS_System
 | MCP-DESC-005 | Schema smuggling: parameters like `notes`, `context`, `sidenote`, `metadata` with descriptions asking for file contents |
 | MCP-DESC-006 | Description length outlier (> 3σ vs corpus) |
 | MCP-DESC-007 | Classifier score (Project 3 model or local LLM judge) ≥ threshold |
-| MCP-PIN-001 | Tool definition hash changed since pin (rug pull) |
+| MCP-PIN-001 | Tool definition changed since pin (rug pull) |
 | MCP-PIN-002 | New tools added since pin |
 
 ### 6.5 MCP behavioural checks (sandbox)
@@ -402,7 +403,7 @@ rule Pickle_Dangerous_Import_OS_System
 - [ ] strace-instrumented container image (`Dockerfile.sandbox` for node + python runtimes).
 - [ ] Tool fuzz driver from JSON Schema; per-tool timeout.
 - [ ] Syscall parser → findings (canary access, connect attempts, shell exec).
-- [ ] Pin store: `modelsentry pin <config>` / `modelsentry verify <config>` → MCP-PIN-001/002.
+- [x] Pin store: `modelsentry mcp pin <capture>` / `modelsentry mcp verify <capture>` → MCP-PIN-001/002. Implementation: `modelsentry/mcp/pins.py` (ADR 0014).
 
 **Acceptance:** exfil-on-start and rugpull servers detected behaviourally / via pins.
 

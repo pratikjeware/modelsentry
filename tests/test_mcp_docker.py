@@ -138,6 +138,14 @@ def test_planted_definitions_are_found(tmp_path: Path) -> None:
     assert findings("check", paths[5]) == (1, {"rugpull2": {"MCP-DESC-001", "MCP-DESC-002"}})
 
 
+def test_rug_pull_is_noticed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MODELSENTRY_PIN_STORE", str(tmp_path / "pins.db"))
+    releases = [capture(tmp_path, "rugpull", release) for release in ("1", "2")]
+    assert CliRunner().invoke(app, ["mcp", "pin", str(releases[0])]).exit_code == 0
+    assert findings("verify", releases[0]) == (0, {"rugpull1": set()})
+    assert findings("verify", releases[1]) == (1, {"rugpull2": {"MCP-PIN-001"}})
+
+
 def test_planted_source_code_is_found() -> None:
     """Needs Semgrep, see MODELSENTRY_SEMGREP_COMMAND."""
     names = ("benign_weather", "poisoned_description", "shadowing", "exfil_on_start", "rugpull")

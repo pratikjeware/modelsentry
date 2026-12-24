@@ -25,3 +25,7 @@ class SandboxError(ModelSentryError):
 
 class IntrospectionError(ModelSentryError):
     """A server did not start or did not answer as an MCP server."""
+
+
+class PinError(ModelSentryError):
+    """The pin database cannot be used, or servers cannot be pinned."""

@@ -26,6 +26,7 @@ they will only be read from the environment.
 | `MODELSENTRY_SEMGREP_TIMEOUT` | float > 0 | `600` | | Seconds Semgrep may run per directory. |
 | `MODELSENTRY_SANDBOX_IMAGE` | string | `python:3.12-slim`, pinned by digest | `--image` | Docker image of `mcp introspect`. |
 | `MODELSENTRY_INTROSPECT_TIMEOUT` | float > 0 | `60` | | Seconds a server has to answer all questions. |
+| `MODELSENTRY_PIN_STORE` | path | `~/.modelsentry/pins.db` | | SQLite database of `mcp pin` and `mcp verify`. |
 
 Reaching any `MAX_*` limit stops the analysis of that stream or archive and reports
 `MS-SCAN-001` at **high** severity, so a file can never pass a scan by being too big
